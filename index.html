@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Forest — procedural tree generator</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #9fb4c6; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+      #app canvas { display: block; }
+      #stats {
+        position: fixed; left: 14px; bottom: 14px; padding: 10px 14px; border-radius: 10px;
+        background: rgba(18, 22, 18, 0.58); color: #e9efe4; font-size: 12px; line-height: 1.55;
+        backdrop-filter: blur(6px); pointer-events: none; max-width: 70vw;
+      }
+      #stats .title { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      #stats .age { font-weight: 400; opacity: 0.7; margin-left: 6px; }
+      #stats .dim { opacity: 0.6; }
+      .lil-gui.root { --width: 300px; max-height: calc(100vh - 20px); overflow-y: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="stats"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

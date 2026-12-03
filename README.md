@@ -1,0 +1,133 @@
+# Forest: a procedural tree generator in three.js
+
+A browser tree generator modelled on the EZ-Tree Pro feature list. Trees are grown by a light-driven simulation rather than drawn from fixed rules. Everything is procedural: the bark, the leaves, the grass and the sky. There are no image files and no model files.
+
+**Live demo:** https://senthilnayagam.github.io/forest/ (rebuilt by GitHub Actions on every push to `main`)
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static build in dist/
+```
+
+URL options: `?species=maple&age=80&seed=42&season=autumn&grass=0&mode=Jungle&hours=17.5&weather=storm&wind=gale&cycle=1`
+
+## Indian trees
+
+There are 20 Indian species in the single-tree dropdown, each with its own branching, bark, leaves and (where it has them) fruit or flowers:
+
+- **Mango:** dense dome, lanceolate leaves with bronze new flush, hanging mangoes
+- **Jamun:** pale bark, purple fruit
+- **Neem:** pinnate, serrated leaflets
+- **Peepal:** heart-shaped leaves with a drip tip, a huge spreading crown, buttresses
+- **Sal** and **Teak:** tall straight trunks; teak has very large leaves
+- **Arjuna:** white bark, buttresses
+- **Tamarind:** feathery pinnate leaves, brown pods
+- **Gulmohar:** umbrella crown, red-orange blooms, pods
+- **Palash:** orange claw-shaped flowers, trifoliate leaves
+- **Kadam:** tiered horizontal branches, golden flower balls
+- **Ashoka (Polyalthia):** a narrow weeping column
+- **Bael:** trifoliate leaves, round fruit
+- **Amla:** fine pinnate leaves, gooseberries
+- **Curry tree** and **Sandalwood:** small trees
+- **Moringa:** feathery leaves, long drumstick pods
+- **Coconut palm:** curved trunk, pinnate fronds, coconuts
+- **Palmyra palm:** straight dark trunk, fan leaves
+- **Bamboo:** a clump of arching, segmented culms
+
+More Indian species:
+
+- **Banyan:** aerial roots drop from the limbs. Some hang as strands; the others reach the ground and become pillar trunks that don't sway.
+- **Jackfruit:** fruit grows on the trunk.
+- **Amaltas:** hanging yellow flower chains.
+- **Semal:** red cup flowers and tiered branches.
+- **Deodar** and **Chir pine.**
+- **Eucalyptus:** peeling white bark.
+- **Babool:** yellow puffballs.
+- **Khejri, Mahua, Shisham.**
+- **Casuarina:** drooping strands.
+- **Jacaranda:** purple flowers.
+- **Champa:** white flowers on thick branches.
+- **Guava:** peeling copper bark.
+- **Litchi, Cashew.**
+- **Ashoka (Saraca asoca):** orange flowers.
+- **Rhododendron (Buransh).**
+- **Himalayan oak (Banj).**
+- **Rubber.**
+- **Tea:** a clipped, flat-topped bush.
+- **Coffee:** red cherries.
+- **Mangrove:** stilt roots.
+- **Date palm.**
+- **Areca palm.**
+- **Banana:** torn paddle leaves and a hanging bunch.
+- **Papaya:** lobed leaves on long stalks, fruit on the stem.
+
+**Leaves → Show fruit / pods** turns fruit on or off.
+
+## Jungle and conditions
+
+**Jungle → Forest type** offers five scenes:
+
+- **Tropical rainforest**
+- **Indian mixed forest**
+- **Himalayan hills:** deodar, chir pine, banj oak and rhododendron
+- **Coastal Kerala:** coconut and areca groves with jackfruit, mango, cashew, rubber, casuarina, mangrove, banana, papaya, coffee and bamboo
+- **Arid Rajasthan:** khejri, babool, neem, banyan, shisham, palash and date palms
+
+The Indian mixed forest has:
+- tall trees: banyan, semal, sal, teak, peepal, arjuna and tamarind
+- a canopy of mango, jackfruit, jamun, neem, mahua, kadam, gulmohar, amaltas, palash, bael and ashoka
+- coconut and palmyra palms, and bamboo clumps
+- curry, amla, moringa, sandalwood and banana in the understory
+
+It grows 30 variants, which takes about 50 s.
+
+
+Set **Conditions → Scene → Jungle**, or press **🌴 Enter jungle**. It grows 14 tree variants (about 20 s) and scatters them as a layered rainforest:
+
+- emergent kapoks with big buttress roots
+- a canopy of figs, rain trees and red-flowering flame trees
+- three ages of palms
+- kapok, fig and palm saplings in the understory
+- ground ferns
+- a clearing in the middle
+
+Each variant has its own LODs and baked impostors, and every instance picks its level by distance each frame.
+
+- **Time of day:** 0–24 h. The sun rises in the east and turns amber near the horizon; the night is lit by a cool moon under stars. **▶ Run day cycle** animates it at a chosen speed (hours per minute).
+- **Weather:** clear, hazy/humid, morning mist, overcast (full cloud deck, soft shadows), rain, and thunderstorm (rain streaks and lightning flashes). Each one sets the sky, clouds, fog, the balance of sun and sky light, and shadow strength, and picks a matching wind.
+- **Wind:** the calm, breeze, windy, gale and storm presets set strength, gustiness and gust speed. Gust fronts travel downwind across the landscape, so you can watch a gust roll through the canopy and the grass. Trees respond according to their height and how flexible their branches are, and palm fronds whip the most.
+- **Cameras:** clearing, forest edge, forest floor, aerial, and a canopy flyover.
+
+## Features
+
+| EZ-Tree Pro feature | Here |
+|---|---|
+| 12 species, each with its own bark, leaves and branching | 16 species. Tropical: kapok, ficus, palm, fern (palms and ferns use a dedicated frond generator). Temperate: oak, birch, pine, spruce, poplar, willow, maple, beech, cypress, acacia, cherry, olive. Each species sets its bud arrangement (alternate, opposite, two-ranked or whorled), its growth habit, a procedural bark generator and a leaf, needle or scale sprig atlas. |
+| Growth modelled on real trees: leaves and branches grow where there is light and thin out in shade | A self-organising bud simulation (after Palubicki et al. 2009). Each bud casts a shadow pyramid into a voxel grid, and a coarse sky-occlusion grid darkens the inner and lower crown. Light is summed down to the root, then vigor is shared back up with apical dominance (Borchert–Honda). Shoots bend toward light, upward (gravitropism) or downward (droop). Shaded branches are shed, which produces clear trunks and hollow crown interiors on its own. Leaves only appear on lit, young twigs. |
+| Age slider, from sapling to a 100-year-old tree | 1–100 years. Ages share the same random stream, so a given seed grows into the same tree. The **▶ Grow time-lapse** button plays the growth. |
+| Aesthetic controls | limbs, branch angle, droop, flattening, upward growth, light seeking, canopy irregularity, gnarliness, twist, lean, self-pruning, canopy shade, vigor, shoot length, bud arrangement, thickness, taper, root flare and buttresses, bark style, tint, scale and relief, leaf shape, colour, variation, size, density, droop, light needed, season |
+| Seed for endless variations | Seed field and 🎲 button |
+| Automatic LODs tuned to triangle targets | LOD 1–3 each have a target triangle count. A binary search on a single quality value trades radial segments, thin-branch culling, path decimation and leaf thinning (with size compensation) to land under the target. |
+| Baked impostors for distant forests | The tree is rendered from 8–24 directions into albedo and normal atlases. At runtime a camera-facing quad blends the two nearest views and relights them with the current sun. |
+| Real-time preview with sun, sky, shadows, grass and wind | Physical sky with image-based lighting, a sun you can move, soft shadows, about 90k instanced grass blades, and a three-level wind shader (trunk sway, branch sway, leaf flutter) that also drives the shadows. Leaves are translucent when backlit. |
+| Assets are yours | Export a GLB of the shown LOD or of all LODs (with switch distances in `extras`), a transparent PNG, the impostor atlases with their JSON layout, and presets as JSON. |
+
+Extras: a forest preview (up to 3000 instanced trees, each switching between LODs and impostors by distance), seasons (spring blossom on cherry, autumn colours, bare winter branches), and preset save and load.
+
+One deliberate difference: EZ-Tree Pro requires WebGPU. This version uses WebGL2, so it runs in any current browser.
+
+## Layout
+
+- `src/growth.js`: the simulation (pure JS, runs in `growth.worker.js`)
+- `src/species.js`: the 12 presets (every value is also a slider default)
+- `src/mesher.js`: tubes with parallel-transport frames, root flare, leaf cards, LOD search
+- `src/textures.js`: tileable procedural bark (albedo and normal) and leaf atlases
+- `src/wind.js`: wind and translucency patches for the standard materials
+- `src/impostor.js`: impostor baking and the impostor shader
+- `src/forest.js`: the instanced forest with LOD and impostor switching
+- `src/jungle.js`: jungle variants, layered scatter and per-variant instancing
+- `src/environment.js`: sky, sun, shadows, ground and grass
+- `src/main.js`: the app, UI (lil-gui) and exports
+
+Console helper: `__tree` (for example `__tree.setSpecies('willow')` or `__tree.setView('Impostor')`).

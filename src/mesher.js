@@ -1,0 +1,743 @@
+// Turns a grown skeleton into branch + leaf geometry at a given detail.
+import * as THREE from 'three';
+import { makeRng, hashSeed } from './rng.js';
+
+const TAU = Math.PI * 2;
+
+// Skeleton → chains (each chain follows apical continuation).
+function buildChains(sk) {
+  const N = sk.count;
+  const kids = Array.from({ length: N }, () => []);
+  for (let i = 1; i < N; i++) if (sk.parent[i] >= 0) kids[sk.parent[i]].push(i);
+  const chains = [];
+  const chainOf = new Int32Array(N).fill(-1);
+  const posAlong = new Float32Array(N);
+  const stack = [[0, -1]];
+  while (stack.length) {
+    const [start, parentChain] = stack.pop();
+    const ids = [];
+    let cur = start;
+    while (cur >= 0) {
+      ids.push(cur);
+      // continue along the apical child; if the leader was shed, the
+      // thickest side shoot takes over (sympodial growth). Without this the
+      // tube ended abruptly at full width and read as a flat plank.
+      let next = -1;
+      for (const c of kids[cur]) if (sk.apical[c]) { next = c; break; }
+      if (next < 0) for (const c of kids[cur]) if (next < 0 || sk.radius[c] > sk.radius[next]) next = c;
+      for (const c of kids[cur]) if (c !== next) stack.push([c, chains.length]);
+      cur = next;
+    }
+    const ci = chains.length;
+    for (let k = 0; k < ids.length; k++) { chainOf[ids[k]] = ci; posAlong[ids[k]] = k; }
+    chains.push({ ids, parentChain, order: sk.order[start] });
+  }
+  return { chains, kids, chainOf, posAlong };
+}
+
+function catmull(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return [0, 1, 2].map((k) =>
+    0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
+}
+
+export function detailFromQuality(q) {
+  q = Math.max(0, Math.min(1, q));
+  return {
+    radialMax: Math.round(3 + 13 * Math.pow(q, 0.8)),
+    minRadiusFrac: 0.3 * Math.pow(1 - q, 2.2), // fraction of trunk radius below which branches drop
+    subdiv: q > 0.75 ? 2 : 1,
+    pathSkip: q < 0.25 ? 3 : q < 0.5 ? 2 : 1,
+    leafKeep: 0.025 + 0.975 * Math.pow(q, 1.6),
+    tipCap: q > 0.5,
+    quality: q,
+  };
+}
+
+export function meshTree(sk, p, detail, opts = {}) {
+  const countOnly = !!opts.countOnly;
+  const { chains, chainOf, posAlong } = sk._chains || (sk._chains = buildChains(sk));
+  const P = (i) => [sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]];
+  const r0 = sk.radius[0];
+  const H = Math.max(1, sk.height);
+  const minR = r0 * detail.minRadiusFrac;
+  const barkScale = p.bark.scale || 1;
+  const rng = makeRng(hashSeed('mesh', opts.seed || 0));
+
+  // per-chain wind: phase from the first-order ancestor, bend accumulates
+  const chainPhase = new Float32Array(chains.length);
+  const chainBaseBend = new Float32Array(chains.length);
+  const chainLen = new Float32Array(chains.length);
+  const flex = (r) => Math.min(1, 0.025 / Math.max(r, 0.002));
+  const bendAt = (c, along) => {
+    const ch = chains[c];
+    if (ch.parentChain < 0) return 0;
+    const t = Math.min(1, along / Math.max(chainLen[c], 0.01));
+    return chainBaseBend[c] + t * t * flex(sk.radius[ch.ids[0]]) * Math.min(1, chainLen[c] / 3);
+  };
+
+  for (let c = 0; c < chains.length; c++) {
+    const ch = chains[c];
+    let len = 0;
+    for (const id of ch.ids) {
+      const par = sk.parent[id];
+      const a = par >= 0 ? P(par) : [0, 0, 0];
+      const b = P(id);
+      len += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    }
+    chainLen[c] = len;
+    if (ch.parentChain < 0) { chainPhase[c] = 0; chainBaseBend[c] = 0; continue; }
+    const pc = ch.parentChain;
+    chainPhase[c] = chains[pc].order === 0 ? hashSeed(c) % 1000 / 1000 * TAU : chainPhase[pc];
+    const k = posAlong[sk.parent[ch.ids[0]]];
+    chainBaseBend[c] = bendAt(pc, (chainLen[pc] * (k + 1)) / chains[pc].ids.length);
+  }
+  // geometry buffers
+  const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
+  let tris = 0;
+  const tmp = new THREE.Vector3();
+
+  for (let c = 0; c < chains.length; c++) {
+    const ch = chains[c];
+    const first = ch.ids[0];
+    const rFirst = sk.radius[first];
+    if (rFirst < minR) continue;
+    // points & radii
+    const par = sk.parent[first];
+    // a side branch starts inside its parent; keep that first ring inside
+    // the parent's wood (a co-dominant limb is as wide as its parent, and an
+    // open ring poking through the bark read as a flat plank)
+    let pts = [par >= 0 ? P(par) : [0, -0.35, 0]];
+    if (par >= 0 && sk.parent[par] >= 0) {
+      // root the side branch a little way down inside the parent's axis so
+      // thick forks blend into a crotch instead of sitting on a knob
+      const gp = P(sk.parent[par]), pp = pts[0];
+      const dx = pp[0] - gp[0], dy = pp[1] - gp[1], dz = pp[2] - gp[2];
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const back = Math.min(rFirst * 1.5, dl * 0.9);
+      pts[0] = [pp[0] - dx / dl * back, pp[1] - dy / dl * back, pp[2] - dz / dl * back];
+    }
+    let rad = [par >= 0 ? Math.min(rFirst, sk.radius[par] * 0.8) : rFirst];
+    let light = [sk.light[first]];
+    for (let k = 0; k < ch.ids.length; k++) {
+      const id = ch.ids[k];
+      const nextR = k + 1 < ch.ids.length ? sk.radius[ch.ids[k + 1]] : sk.radius[id] * 0.35;
+      if (nextR < minR * 0.5 && k > 0) break;
+      pts.push(P(id));
+      rad.push(nextR);
+      light.push(sk.light[id]);
+    }
+    if (pts.length < 2) continue;
+    // decimate
+    if (detail.pathSkip > 1 && pts.length > 3) {
+      const nlen = pts.length;
+      const keep = (i) => i === 0 || i === nlen - 1 || i % detail.pathSkip === 0;
+      pts = pts.filter((_, i) => keep(i));
+      rad = rad.filter((_, i) => keep(i));
+      light = light.filter((_, i) => keep(i));
+    }
+    // thick wood: relax the centre line so a limb wider than its internodes
+    // bends smoothly instead of folding its rings into each other (ribbons).
+    // Each point may drift at most ~half its own radius, so side branches
+    // that start at the original node stay buried inside the limb.
+    if (pts.length > 2 && rFirst > 0.03) {
+      const orig = pts.map((q) => q.slice());
+      let seg = 0;
+      for (let i = 1; i < pts.length; i++) seg += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+      seg /= pts.length - 1;
+      for (let it = 0; it < 4; it++) {
+        const nx = pts.map((q) => q.slice());
+        for (let i = 1; i < pts.length - 1; i++) {
+          const w = Math.min(0.5, (rad[i] / Math.max(seg, 1e-3)) * 0.6);
+          if (w < 0.02) continue;
+          for (let a = 0; a < 3; a++) nx[i][a] = pts[i][a] + w * (0.5 * (pts[i - 1][a] + pts[i + 1][a]) - pts[i][a]);
+          const dx = nx[i][0] - orig[i][0], dy = nx[i][1] - orig[i][1], dz = nx[i][2] - orig[i][2];
+          const dl = Math.hypot(dx, dy, dz), lim = rad[i] * 0.55;
+          if (dl > lim) { const k = lim / dl; nx[i] = [orig[i][0] + dx * k, orig[i][1] + dy * k, orig[i][2] + dz * k]; }
+        }
+        pts = nx;
+      }
+      // radii step down at every fork in the pipe model; ease the steps
+      const rs = rad.slice();
+      for (let i = 1; i < rad.length - 1; i++) rad[i] = Math.max(rs[i + 1], 0.25 * rs[i - 1] + 0.5 * rs[i] + 0.25 * rs[i + 1]);
+    }
+    // smooth (Catmull-Rom subdivision)
+    if (detail.subdiv > 1 && pts.length > 2 && rFirst > r0 * 0.12) {
+      const np = [], nr = [], nl = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let s = 0; s < detail.subdiv; s++) {
+          const t = s / detail.subdiv;
+          np.push(s === 0 ? p1 : catmull(p0, p1, p2, p3, t));
+          nr.push(rad[i] + (rad[i + 1] - rad[i]) * t);
+          nl.push(light[i] + (light[i + 1] - light[i]) * t);
+        }
+      }
+      np.push(pts[pts.length - 1]); nr.push(rad[rad.length - 1]); nl.push(light[light.length - 1]);
+      pts = np; rad = nr; light = nl;
+    }
+    // trunk gets extra rings near the ground for the root flare
+    const isTrunk = c === 0;
+    if (isTrunk && p.flare > 0 && detail.quality > 0.3) {
+      const np = [pts[0]], nr = [rad[0]], nl = [light[0]];
+      const fl = Math.min(1.2, r0 * 6);
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        if (a[1] < fl) {
+          const sub = 3;
+          for (let s = 1; s < sub; s++) {
+            const t = s / sub;
+            np.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+            nr.push(rad[i - 1] + (rad[i] - rad[i - 1]) * t);
+            nl.push(light[i]);
+          }
+        }
+        np.push(b); nr.push(rad[i]); nl.push(light[i]);
+      }
+      pts = np; rad = nr; light = nl;
+    }
+
+    // radial segments follow relative size, with a floor by absolute size so
+    // a 10 cm limb is never drawn as a triangular plank in close-up
+    const segFloor = detail.quality > 0.3 ? (rFirst > 0.05 ? 8 : rFirst > 0.02 ? 6 : rFirst > 0.008 ? 4 : 3) : 3;
+    let segs = Math.max(3, Math.min(detail.radialMax, Math.max(segFloor, Math.round(detail.radialMax * Math.pow(rFirst / r0, 0.45)))));
+    // the trunk carries the buttress ridges: give it enough sides to show them
+    if (c === 0 && detail.quality > 0.5) segs = Math.max(segs, Math.round(16 + 16 * detail.quality));
+    const rings = pts.length;
+    if (countOnly) {
+      tris += (rings - 1) * segs * 2 + (detail.tipCap ? segs : 0) + (c > 0 ? segs : 0);
+      continue;
+    }
+    // parallel-transport frames
+    const T = [], Nn = [], B = [];
+    for (let i = 0; i < rings; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(rings - 1, i + 1)];
+      T.push(new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize());
+    }
+    let n0 = new THREE.Vector3(0, 0, 1);
+    if (Math.abs(T[0].z) > 0.9) n0.set(1, 0, 0);
+    n0.sub(tmp.copy(T[0]).multiplyScalar(n0.dot(T[0]))).normalize();
+    Nn.push(n0);
+    B.push(new THREE.Vector3().crossVectors(T[0], n0));
+    for (let i = 1; i < rings; i++) {
+      const axis = new THREE.Vector3().crossVectors(T[i - 1], T[i]);
+      const n = Nn[i - 1].clone();
+      const s = axis.length();
+      // full rotation angle (asin folds turns beyond 90° back on themselves)
+      if (s > 1e-6) n.applyAxisAngle(axis.normalize(), Math.atan2(s, T[i - 1].dot(T[i])));
+      n.sub(tmp.copy(T[i]).multiplyScalar(n.dot(T[i]))).normalize();
+      Nn.push(n);
+      B.push(new THREE.Vector3().crossVectors(T[i], n));
+    }
+    const circ = TAU * rFirst;
+    const uRep = Math.max(1, Math.round(circ / barkScale * 1.5));
+    const vScale = uRep / Math.max(circ, 1e-3);
+    const phase = chainPhase[c];
+    const base = pos.length / 3;
+    let along = 0;
+    // roots that reach the ground are pinned: their sway fades to zero at the soil
+    const anchored = c > 0 && pts[pts.length - 1][1] < 0.05;
+    let total = 0;
+    if (anchored) for (let i = 1; i < rings; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+    const buttressN = 5 + (hashSeed(opts.seed || 0) % 3);
+    for (let i = 0; i < rings; i++) {
+      if (i > 0) along += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+      const bend = bendAt(c, along) * (anchored ? Math.max(0, 1 - along / Math.max(total, 0.01)) : 1);
+      const r = rad[i];
+      const ao = 0.62 + 0.38 * Math.min(1, light[i] + 0.3);
+      for (let j = 0; j <= segs; j++) {
+        const th = (j / segs) * TAU;
+        const cs = Math.cos(th), sn = Math.sin(th);
+        let rr = r;
+        let groundAO = 1;
+        if (isTrunk) {
+          const h = Math.max(0, pts[i][1]);
+          // root flare: a shorter, steeper skirt split into buttress ridges
+          // (the old profile rose ~2 m on big trees and read as a tent)
+          const fl = Math.exp(-h / Math.max(0.15, Math.min(r0 * 1.3, 1.0)));
+          const ridge = Math.pow(Math.abs(Math.sin(th * buttressN * 0.5 + 0.7)), 3.0);
+          rr = r * (1 + p.flare * fl * (0.45 + p.buttress * 2.0 * ridge));
+          rr *= 1 + 0.04 * Math.sin(th * 3 + pts[i][1] * 2.1) * Math.min(1, r0 * 8);
+          groundAO = 0.6 + 0.4 * Math.min(1, h / 0.6);
+        }
+        const nx = Nn[i].x * cs + B[i].x * sn, ny = Nn[i].y * cs + B[i].y * sn, nz = Nn[i].z * cs + B[i].z * sn;
+        pos.push(pts[i][0] + nx * rr, pts[i][1] + ny * rr, pts[i][2] + nz * rr);
+        nrm.push(nx, ny, nz);
+        uv.push((j / segs) * uRep, along * vScale * (1 / 1));
+        const a = ao * groundAO;
+        col.push(a, a, a);
+        wind.push(bend, phase, 0, 0);
+      }
+    }
+    // the trunk's flare and ridges bend the surface away from the ring
+    // normals; recompute its normals from the actual surface so the
+    // buttresses catch light instead of shading like a smooth cone
+    if (isTrunk) {
+      const V = (i, j) => (base + Math.max(0, Math.min(rings - 1, i)) * (segs + 1) + ((j + segs) % segs)) * 3;
+      for (let i = 0; i < rings; i++)
+        for (let j = 0; j <= segs; j++) {
+          const a = V(i, j + 1), b = V(i, j - 1), u = V(i + 1, j), d = V(i - 1, j);
+          const tx = pos[a] - pos[b], ty = pos[a + 1] - pos[b + 1], tz = pos[a + 2] - pos[b + 2];
+          const vx = pos[u] - pos[d], vy = pos[u + 1] - pos[d + 1], vz = pos[u + 2] - pos[d + 2];
+          let nx = ty * vz - tz * vy, ny = tz * vx - tx * vz, nz = tx * vy - ty * vx;
+          const k = (base + i * (segs + 1) + j) * 3;
+          const ox = nrm[k], oy = nrm[k + 1], oz = nrm[k + 2];
+          if (nx * ox + ny * oy + nz * oz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+          const l = Math.hypot(nx, ny, nz);
+          if (l > 1e-9) { nrm[k] = nx / l; nrm[k + 1] = ny / l; nrm[k + 2] = nz / l; }
+        }
+    }
+    for (let i = 0; i < rings - 1; i++)
+      for (let j = 0; j < segs; j++) {
+        const a = base + i * (segs + 1) + j, b = a + segs + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+        tris += 2;
+      }
+    // close the start of a side branch with a cone pointing back into the
+    // parent, so the tube is never open-ended (no see-through slabs)
+    if (c > 0 && rad[0] > minR) {
+      const capI = pos.length / 3;
+      const s0 = pts[0];
+      pos.push(s0[0] - T[0].x * rad[0], s0[1] - T[0].y * rad[0], s0[2] - T[0].z * rad[0]);
+      nrm.push(-T[0].x, -T[0].y, -T[0].z);
+      uv.push(0.5, 0);
+      col.push(0.6, 0.6, 0.6);
+      wind.push(chainBaseBend[c], phase, 0, 0);
+      for (let j = 0; j < segs; j++) {
+        const a = base + j;
+        idx.push(a + 1, capI, a);
+        tris++;
+      }
+    }
+    // close the tip with a little cone
+    if (detail.tipCap) {
+      const last = rings - 1;
+      const tipI = pos.length / 3;
+      const tp = pts[last];
+      pos.push(tp[0] + T[last].x * rad[last] * 2, tp[1] + T[last].y * rad[last] * 2, tp[2] + T[last].z * rad[last] * 2);
+      nrm.push(T[last].x, T[last].y, T[last].z);
+      uv.push(0.5, along * vScale + 0.1);
+      col.push(1, 1, 1);
+      wind.push(bendAt(c, along), phase, 0, 0);
+      for (let j = 0; j < segs; j++) {
+        const a = base + last * (segs + 1) + j;
+        idx.push(a, tipI, a + 1);
+        tris++;
+      }
+    }
+  }
+
+  const branchTris = tris;
+  const lctx = { chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer' };
+  const L = buildLeaves(sk, p, detail, lctx);
+  tris += L.tris;
+  const F = buildFruit(sk, p, detail, lctx);
+  tris += F.tris;
+  if (countOnly) return { tris, branchTris, leafTris: L.tris };
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
+  g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return { branches: g, leaves: L.geometry, fruit: F.geometry, tris, branchTris, leafTris: L.tris, leafCount: L.count, fruitCount: F.count };
+}
+
+// ── leaf cards ────────────────────────────────────────────────
+function buildLeaves(sk, p, detail, ctx) {
+  const lf = p.leaf;
+  const out = { tris: 0, count: 0, geometry: null };
+  if (!p.showLeaves || lf.density <= 0 || (ctx.season === 'winter' && lf.type === 'broad')) {
+    if (!ctx.countOnly) out.geometry = new THREE.BufferGeometry();
+    return out;
+  }
+  if (p.form === 'palm') return lf.shape === 'fan' || lf.shape === 'papaya' ? buildFans(sk, p, detail, ctx, out) : buildFronds(sk, p, detail, ctx, out);
+  const rng = makeRng(hashSeed('leaves', ctx.seed));
+  const N = sk.count;
+  // crown centre for normal bending
+  let cx = 0, cy = 0, cz = 0, cn = 0;
+  for (let i = 0; i < N; i++) {
+    if (sk.seasons - sk.birth[i] < lf.leafAge) { cx += sk.pos[i * 3]; cy += sk.pos[i * 3 + 1]; cz += sk.pos[i * 3 + 2]; cn++; }
+  }
+  if (cn) { cx /= cn; cy /= cn; cz /= cn; }
+  const keep = detail.leafKeep;
+  const comp = Math.min(2.6, 1 / Math.sqrt(keep));
+  const card = lf.size * (lf.type === 'needle' ? 3.4 : lf.type === 'scale' ? 3.4 : 4.2);
+  const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
+  const base = new THREE.Color(1, 1, 1);
+  const c = new THREE.Color();
+  const autumn = ctx.season === 'autumn' && lf.type === 'broad';
+    const up = new THREE.Vector3(0, 1, 0);
+  const d = new THREE.Vector3(), side = new THREE.Vector3(), nn = new THREE.Vector3(), out2 = new THREE.Vector3();
+  const corner = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
+  for (let i = 1; i < N; i++) {
+    const age = sk.seasons - sk.birth[i];
+    if (age >= lf.leafAge) continue;
+    const light = sk.light[i];
+    if (light < lf.lightNeed) continue;
+    if (sk.radius[i] > sk.radius[0] * 0.25 && sk.radius[i] > 0.03) continue;
+    const want = lf.perBud * lf.density * (0.35 + 0.65 * light) * (sk.hasBud[i] ? 1 : 0.55);
+    let n = Math.floor(want) + (rng.next() < want % 1 ? 1 : 0);
+    const par = sk.parent[i];
+    const a = [sk.pos[par * 3], sk.pos[par * 3 + 1], sk.pos[par * 3 + 2]];
+    const b = [sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]];
+    const ch = ctx.chainOf[i];
+    for (let k = 0; k < n; k++) {
+      // deterministic thinning for LODs
+      const h = (hashSeed(i, k, 'k') % 10000) / 10000;
+      if (h > keep) continue;
+      out.count++;
+      out.tris += 2;
+      if (ctx.countOnly) { rng.next(); continue; }
+      const t = rng.next();
+      const px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, pz = a[2] + (b[2] - a[2]) * t;
+      // sprig direction: along the twig, splayed sideways, drooping
+      d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      side.set(rng.signed(), rng.signed() * 0.3, rng.signed()).normalize();
+      const conifer = lf.type !== 'broad';
+      d.multiplyScalar(conifer ? 1.0 : 0.6).addScaledVector(side, conifer ? 0.45 : 0.8);
+      d.y -= lf.droop * (0.4 + 0.6 * rng.next());
+      d.normalize();
+      // card faces outward from crown & up
+      out2.set(px - cx, (py - cy) * 0.5 + 0.6, pz - cz).normalize();
+      if (conifer) out2.set(out2.x * 0.3, 1, out2.z * 0.3).normalize(); // flat, layered sprays
+      side.crossVectors(d, out2);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize();
+      const roll = rng.signed() * (conifer ? 0.35 : 0.6);
+      side.applyAxisAngle(d, roll);
+      nn.crossVectors(side, d).normalize();
+      if (nn.dot(out2) < 0) nn.negate();
+      const var1 = lf.colorVar;
+      const s = card * comp * (1 - var1 * 0.35 + rng.next() * var1 * 0.7);
+      // atlas cell
+      let cell;
+      const rr = rng.next();
+      if (lf.blossom && rr < (lf.flowerAmount ?? 0.35)) cell = 3;
+      else if (lf.type === 'broad' && rr > 0.86 && !lf.blossom) cell = 3;
+      else cell = Math.floor(rng.next() * 3);
+      const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0; // canvas row 0 is top → flipY
+      // colour variation (hue/brightness), AO from light, autumn
+      const ao = 0.28 + 0.72 * Math.pow(light, 0.8);
+      c.copy(base);
+      if (cell !== 3 || !lf.blossom) {
+        const hsl = { h: 0, s: 0, l: 0 };
+        c.setHSL(0, 0, 1);
+        const vv = rng.signed() * var1;
+        c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
+        if (autumn) {
+          const k = rng.next();
+          const m = k < 0.3 ? [1.15, 0.55, 0.35] : k < 0.6 ? [1.1, 0.95, 0.55] : k < 0.8 ? [0.95, 0.7, 0.45] : [0.62, 0.9, 0.45];
+          c.setRGB(c.r * m[0], c.g * m[1], c.b * m[2]);
+        }
+        void hsl;
+      }
+      c.multiplyScalar(ao);
+      // normal: bend toward crown-outward for soft canopy shading
+      const bn = new THREE.Vector3().copy(nn).multiplyScalar(0.35).addScaledVector(out2, 0.65).normalize();
+      const vb = pos.length / 3;
+      const bend = ctx.bendAt(ch, (ctx.chainLen[ch] * (ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
+      for (let q = 0; q < 4; q++) {
+        const [cxq, cyq] = corner[q];
+        const fold = Math.abs(cxq) * 0.15 * s; // slight V fold
+        pos.push(
+          px + side.x * cxq * s + d.x * cyq * s + nn.x * fold,
+          py + side.y * cxq * s + d.y * cyq * s + nn.y * fold,
+          pz + side.z * cxq * s + d.z * cyq * s + nn.z * fold,
+        );
+        nrm.push(bn.x, bn.y, bn.z);
+        uv.push(u0 + (cxq + 0.5) * 0.5, v0 + cyq * 0.5);
+        col.push(c.r, c.g, c.b);
+        wind.push(bend + 0.15, ctx.chainPhase[ch], cyq * (0.6 + 0.4 * rng.next()), rng.next() * TAU);
+      }
+      idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+    }
+  }
+  if (ctx.countOnly) return out;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
+  g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  out.geometry = g;
+  return out;
+}
+
+// ── palm / fern fronds: arching, V-folded strips ──────────────
+function buildFronds(sk, p, detail, ctx, out) {
+  const lf = p.leaf;
+  const rng = makeRng(hashSeed('fronds', ctx.seed));
+  const top = sk.count - 1;
+  const cp = new THREE.Vector3(sk.pos[top * 3], sk.pos[top * 3 + 1], sk.pos[top * 3 + 2]);
+  const nAll = Math.max(3, Math.round(lf.perBud * lf.density));
+  const nF = Math.max(3, Math.round(nAll * Math.max(0.35, detail.leafKeep)));
+  const S = detail.quality > 0.5 ? 9 : detail.quality > 0.2 ? 5 : 3;
+  const isFern = lf.shape === 'fern';
+  out.count = nF;
+  out.tris = nF * S * 4;
+  if (ctx.countOnly) return out;
+  const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
+  const d = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), P = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const isBanana = lf.shape === 'banana';
+  const fold = (isFern ? 12 : isBanana ? 5 : 28) * Math.PI / 180;
+  for (let f = 0; f < nF; f++) {
+    const a = f / nF; // 0 newest (upright) → 1 oldest (hanging)
+    const az = f * 2.39996 + rng.signed() * 0.25;
+    const e0 = ((isFern ? 62 : isBanana ? 82 : 72) - a * (isFern ? 70 : isBanana ? 85 : 95) + rng.signed() * 8) * Math.PI / 180;
+    const Lf = lf.size * (0.8 + 0.25 * Math.sin(Math.PI * Math.min(1, a * 1.3))) * (0.85 + 0.3 * rng.next());
+    const W = Lf * (isFern ? 0.3 : isBanana ? 0.17 : 0.27);
+    d.set(Math.cos(e0) * Math.cos(az), Math.sin(e0), Math.cos(e0) * Math.sin(az));
+    P.copy(cp).addScaledVector(d, 0.05 + (isFern ? 0 : sk.radius[top] * 0.8));
+    const cell = f % 3;
+    const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;
+    const c = new THREE.Color(1, 1, 1);
+    const vv = rng.signed() * lf.colorVar;
+    c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
+    if (!isFern && a > 0.82) c.setRGB(isBanana ? 1.1 : 1.5, isBanana ? 0.8 : 1.05, 0.55); // old, yellowing fronds
+    c.multiplyScalar(isFern ? 0.75 : 0.9);
+    const phase = az * 3.1;
+    const base = pos.length / 3;
+    for (let k = 0; k <= S; k++) {
+      const t = k / S;
+      if (k > 0) {
+        d.y -= lf.droop * 0.32 * (0.4 + a) * (1 / S) * 3;
+        d.normalize();
+        P.addScaledVector(d, Lf / S);
+      }
+      side.crossVectors(d, UP);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize();
+      upv.crossVectors(side, d).normalize();
+      const w = isBanana
+        ? (t < 0.12 ? W * 0.03 : W * Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.12) / 0.88)), 0.35))
+        : W * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.6);
+      const bend = 0.12 + Math.pow(t, 1.4) * (isFern ? 0.8 : 1.5);
+      for (const sgn of [-1, 0, 1]) {
+        const ox = side.x * sgn * w * Math.cos(fold) + upv.x * Math.abs(sgn) * w * Math.sin(fold);
+        const oy = side.y * sgn * w * Math.cos(fold) + upv.y * Math.abs(sgn) * w * Math.sin(fold);
+        const oz = side.z * sgn * w * Math.cos(fold) + upv.z * Math.abs(sgn) * w * Math.sin(fold);
+        pos.push(P.x + ox, P.y + oy, P.z + oz);
+        const n = upv.clone().multiplyScalar(0.7).addScaledVector(UP, 0.3).normalize();
+        nrm.push(n.x, n.y, n.z);
+        uv.push(u0 + (sgn + 1) * 0.25, v0 + t * 0.5);
+        col.push(c.r, c.g, c.b);
+        wind.push(bend, phase, t * 0.7 * Math.abs(sgn), rng.next() * 6.28);
+      }
+    }
+    for (let k = 0; k < S; k++) {
+      const r0 = base + k * 3, r1 = r0 + 3;
+      idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1, r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  out.geometry = g;
+  return out;
+}
+
+// ── palmyra-style fan leaves on long petioles ────────────────
+function buildFans(sk, p, detail, ctx, out) {
+  const lf = p.leaf;
+  const rng = makeRng(hashSeed('fans', ctx.seed));
+  const top = sk.count - 1;
+  const cp = new THREE.Vector3(sk.pos[top * 3], sk.pos[top * 3 + 1], sk.pos[top * 3 + 2]);
+  const nF = Math.max(4, Math.round(lf.perBud * lf.density * Math.max(0.4, detail.leafKeep)));
+  const K = detail.quality > 0.5 ? 18 : 8;
+  out.count = nF;
+  out.tris = nF * (K + K * 2 + 2);
+  if (ctx.countOnly) return out;
+  const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
+  const UP = new THREE.Vector3(0, 1, 0);
+  const d = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3(), nn = new THREE.Vector3(), P = new THREE.Vector3();
+  const push = (v, n, u, vv, c, w) => { pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); uv.push(u, vv); col.push(c.r, c.g, c.b); wind.push(...w); return pos.length / 3 - 1; };
+  for (let f = 0; f < nF; f++) {
+    const a = f / nF;
+    const az = f * 2.39996 + rng.signed() * 0.2;
+    const e0 = (65 - a * 85 + rng.signed() * 8) * Math.PI / 180;
+    d.set(Math.cos(e0) * Math.cos(az), Math.sin(e0), Math.cos(e0) * Math.sin(az));
+    const pap = lf.shape === 'papaya';
+    const Lp = lf.size * (pap ? 0.62 : 0.45 + 0.1 * rng.next());
+    const R = lf.size * (pap ? 0.34 : 0.42 + 0.08 * rng.next());
+    const base = cp.clone().addScaledVector(d, sk.radius[top] * 0.6);
+    P.copy(base).addScaledVector(d, Lp);
+    P.y -= Lp * (pap ? 0.25 : 0.08) * (0.5 + a);
+    a1.crossVectors(d, UP); if (a1.lengthSq() < 1e-4) a1.set(1, 0, 0); a1.normalize();
+    a2.copy(d).addScaledVector(UP, 0.7).normalize();
+    nn.crossVectors(a1, a2).normalize();
+    const c = new THREE.Color(1, 1, 1);
+    const vv = rng.signed() * lf.colorVar;
+    c.setRGB(1 + vv * 0.2, 1 + vv * 0.1, 1 - vv * 0.15);
+    if (a > 0.85) c.setRGB(1.4, 1.0, 0.55);
+    c.multiplyScalar(0.9);
+    const cell = f % 3, cu = (cell % 2) * 0.5 + 0.25, cv = (cell < 2 ? 0.5 : 0) + 0.25;
+    const ph = az * 3.1;
+    // petiole: thin quad
+    const pw = sk.radius[top] * 0.25 + 0.03;
+    const i0 = push(base.clone().addScaledVector(a1, -pw), nn, cu - 0.005, cv, c, [0.15, ph, 0, 0]);
+    const i1 = push(base.clone().addScaledVector(a1, pw), nn, cu + 0.005, cv, c, [0.15, ph, 0, 0]);
+    const i2 = push(P.clone().addScaledVector(a1, pw * 0.6), nn, cu + 0.005, cv, c, [0.7, ph, 0, 0]);
+    const i3 = push(P.clone().addScaledVector(a1, -pw * 0.6), nn, cu - 0.005, cv, c, [0.7, ph, 0, 0]);
+    idx.push(i0, i1, i2, i0, i2, i3);
+    // fan disc
+    const ctr = push(P, nn, cu, cv, c, [0.7, ph, 0, 0]);
+    const ring = (r) => {
+      const ids = [];
+      for (let k = 0; k <= K; k++) {
+        const th = -Math.PI * 0.85 + (k / K) * Math.PI * 1.7;
+        const pleat = (k % 2 ? 1 : -1) * 0.07 * r * R;
+        const v = P.clone().addScaledVector(a1, Math.sin(th) * r * R).addScaledVector(a2, Math.cos(th) * r * R).addScaledVector(nn, pleat - r * r * R * 0.12);
+        ids.push(push(v, nn, cu + Math.sin(th) * r * 0.24, cv + Math.cos(th) * r * 0.24, c, [0.7 + r * 0.7, ph, r * 0.5, rng.next() * 6.28]));
+      }
+      return ids;
+    };
+    const r1 = ring(0.5), r2 = ring(1);
+    for (let k = 0; k < K; k++) {
+      idx.push(ctr, r1[k], r1[k + 1]);
+      idx.push(r1[k], r2[k], r2[k + 1], r1[k], r2[k + 1], r1[k + 1]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  out.geometry = g;
+  return out;
+}
+
+// ── fruit, pods and flower balls ─────────────────────────────
+const TEMPLATES = {};
+function template(kind, hi) {
+  const key = kind + (hi ? 'h' : 'l');
+  if (TEMPLATES[key]) return TEMPLATES[key];
+  let g;
+  if (kind === 'pod') {
+    g = new THREE.CylinderGeometry(0.1, 0.05, 1, hi ? 6 : 4, hi ? 6 : 2, false);
+    g.translate(0, -0.5, 0);
+    // gentle curve
+    const pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); pa.setX(i, pa.getX(i) + y * y * 0.18); }
+  } else {
+    g = new THREE.SphereGeometry(0.5, hi ? 9 : 5, hi ? 7 : 4);
+    g.translate(0, -0.5, 0);
+  }
+  g = g.toNonIndexed();
+  g.computeVertexNormals();
+  TEMPLATES[key] = g;
+  return g;
+}
+function buildFruit(sk, p, detail, ctx) {
+  const fr = p.fruit;
+  const out = { tris: 0, count: 0, geometry: null };
+  const none = () => { if (!ctx.countOnly) out.geometry = new THREE.BufferGeometry(); return out; };
+  if (!fr || !p.showFruit || detail.quality < 0.2 || ctx.season === 'winter') return none();
+  const rng = makeRng(hashSeed('fruit', ctx.seed));
+  const hi = detail.quality > 0.6;
+  const tpl = template(fr.shape === 'pod' ? 'pod' : 'round', hi);
+  const tp = tpl.attributes.position, tn = tpl.attributes.normal;
+  const sites = [];
+  if (fr.layout === 'bunch') {
+    // banana: one hanging bunch of upturned fingers in "hands", plus the purple bud
+    const top = sk.count - 1;
+    const az = rng.next() * Math.PI * 2;
+    const bx = sk.pos[top * 3] + Math.cos(az) * 0.45, by = sk.pos[top * 3 + 1] - 0.5, bz = sk.pos[top * 3 + 2] + Math.sin(az) * 0.45;
+    const hands = fr.hands || 6;
+    for (let h = 0; h < hands; h++)
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2 + h * 0.3;
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - 0.5 * Math.sin(a), a, 0.5 * Math.cos(a)));
+        sites.push([bx + Math.cos(a) * 0.09, by - h * 0.13, bz + Math.sin(a) * 0.09, top, q]);
+      }
+    sites.push([bx, by - hands * 0.13 - 0.35, bz, top, new THREE.Quaternion(), fr.budColor || '#5a1e3a', 2.6]);
+  } else if (fr.layout === 'trunk') {
+    // jackfruit: cauliflory — big fruit straight on the trunk and main limbs
+    for (let i = 1; i < sk.count; i++) {
+      const y = sk.pos[i * 3 + 1];
+      if (sk.order[i] > 1 || sk.radius[i] < 0.06 || y < 1.0 || y > sk.height * 0.75) continue;
+      if (rng.next() > fr.chance) continue;
+      const a = rng.next() * Math.PI * 2, r = sk.radius[i] * 1.05 + fr.size * 0.35;
+      sites.push([sk.pos[i * 3] + Math.cos(a) * r, y - 0.05, sk.pos[i * 3 + 2] + Math.sin(a) * r, i]);
+    }
+  } else if (p.form === 'palm') {
+    const top = sk.count - 1;
+    const n = Math.round(fr.cluster * (fr.chance ?? 1));
+    for (let i = 0; i < n; i++) {
+      const a = rng.next() * Math.PI * 2, r = sk.radius[top] * 1.4 + rng.next() * 0.15;
+      sites.push([sk.pos[top * 3] + Math.cos(a) * r, sk.pos[top * 3 + 1] - 0.25 - rng.next() * 0.5, sk.pos[top * 3 + 2] + Math.sin(a) * r, top]);
+    }
+  } else {
+    for (let i = 1; i < sk.count; i++) {
+      if (sk.seasons - sk.birth[i] >= Math.max(2, p.leaf.leafAge)) continue;
+      if (sk.light[i] < 0.3 || !sk.hasBud[i]) continue;
+      if (rng.next() > fr.chance) continue;
+      const n = 1 + Math.floor(rng.next() * fr.cluster);
+      for (let k = 0; k < n; k++)
+        sites.push([sk.pos[i * 3] + rng.signed() * fr.size, sk.pos[i * 3 + 1] - fr.hang * (0.5 + rng.next()), sk.pos[i * 3 + 2] + rng.signed() * fr.size, i]);
+    }
+  }
+  out.count = sites.length;
+  out.tris = sites.length * (tp.count / 3);
+  if (ctx.countOnly) return out;
+  const pos = [], nrm = [], col = [], wind = [], uv = [];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  const c1 = new THREE.Color(fr.color), c2 = new THREE.Color(fr.color2 || fr.color), c = new THREE.Color();
+  for (const [x, y, z, node, quat, colOver, sizeMul] of sites) {
+    const s = fr.size * (0.8 + rng.next() * 0.4) * (sizeMul || 1);
+    if (quat) { if (colOver) sc.set(s * 0.8, s * 1.3, s * 0.8); else sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.copy(quat); }
+    else if (fr.shape === 'pod') { sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.setFromAxisAngle(new THREE.Vector3(rng.signed(), 0, rng.signed()).normalize(), rng.signed() * 0.25); }
+    else if (fr.shape === 'ovoid') { sc.set(s * 0.8, s * 1.25, s * 0.85); q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), rng.signed() * 0.5); }
+    else { sc.set(s, s, s); q.identity(); }
+    m.compose(new THREE.Vector3(x, y + fr.hang * 0.3, z), q, sc);
+    nm.getNormalMatrix(m);
+    c.copy(c1).lerp(c2, rng.next());
+    if (colOver) c.set(colOver);
+    const ch = ctx.chainOf ? ctx.chainOf[node] : 0;
+    const bend = ctx.bendAt && ch >= 0 ? ctx.bendAt(ch, ctx.chainLen[ch]) + 0.15 : 0.2;
+    const ph = ctx.chainPhase ? ctx.chainPhase[ch] || 0 : 0;
+    for (let i = 0; i < tp.count; i++) {
+      v.fromBufferAttribute(tp, i).applyMatrix4(m);
+      n.fromBufferAttribute(tn, i).applyMatrix3(nm).normalize();
+      pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); uv.push(0, 0);
+      wind.push(bend, ph, 0.1, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
+  g.computeBoundingSphere();
+  out.geometry = g;
+  return out;
+}
+
+// Find the quality whose triangle count is closest to (≤) a target.
+export function qualityForTarget(sk, p, target, opts = {}) {
+  const full = meshTree(sk, p, detailFromQuality(1), { ...opts, countOnly: true }).tris;
+  if (target >= full) return { q: 1, tris: full };
+  let lo = 0, hi = 1, best = { q: 0, tris: meshTree(sk, p, detailFromQuality(0), { ...opts, countOnly: true }).tris };
+  for (let it = 0; it < 12; it++) {
+    const mid = (lo + hi) / 2;
+    const t = meshTree(sk, p, detailFromQuality(mid), { ...opts, countOnly: true }).tris;
+    if (t <= target) { best = { q: mid, tris: t }; lo = mid; } else hi = mid;
+  }
+  return best;
+}
