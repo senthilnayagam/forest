@@ -18,8 +18,12 @@ import { PLANTS } from './plants.js';
 
 // ── renderer / scene ─────────────────────────────────────────
 const params = new URLSearchParams(location.search);
+// screensaver mode (?saver=1): no interface, a slow playlist of forests and
+// farms, capped frame rate and pixel ratio to keep the machine cool
+const SAVER = params.get('saver') === '1';
+if (SAVER) params.set('ui', '0');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, SAVER ? 1 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -54,7 +58,7 @@ const state = {
   wind: 0.35, gust: 0.35, gustSpeed: 6, windDir: 20,
   dayCycle: params.get('cycle') === '1', cycleSpeed: 1.5,
   // the demo opens on a rainforest canopy flyover; ?species=… or ?mode=Tree opens a single tree
-  mode: ({ garden: 'Garden', farm: 'Farm', tree: 'Tree', jungle: 'Jungle', forest: 'Forest' })[(params.get('mode') || '').toLowerCase()] || params.get('mode') || (params.get('crop') ? 'Farm' : null) || (params.get('forest') === '1' ? 'Forest' : (params.get('species') || params.get('nodetail') ? 'Tree' : 'Jungle')),
+  mode: SAVER ? 'Tree' : ({ garden: 'Garden', farm: 'Farm', tree: 'Tree', jungle: 'Jungle', forest: 'Forest' })[(params.get('mode') || '').toLowerCase()] || params.get('mode') || (params.get('crop') ? 'Farm' : null) || (params.get('forest') === '1' ? 'Forest' : (params.get('species') || params.get('nodetail') ? 'Tree' : 'Jungle')),
   forestType: params.get('ft') || 'rainforest',
   crop: params.get('crop') || 'wheat',
   cropStage: params.get('stage') || 'ripe',
@@ -71,20 +75,32 @@ let P = speciesDefaults(state.species);
 P.showLeaves = true;
 
 // ── worker ───────────────────────────────────────────────────
-const worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
+// Growth runs in a worker; if workers aren't available (some embedded web
+// views, e.g. inside a screensaver host) it falls back to the main thread.
+let worker = null;
 let jobId = 0;
 const pending = new Map();
-worker.onmessage = (e) => {
-  const { id, sk } = e.data;
-  const cb = pending.get(id);
-  pending.delete(id);
-  cb?.(sk);
-};
+const growHere = (p, age, seed) => import('./growth.js').then((m) => m.growTree(p, age, seed));
+try {
+  worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => {
+    const { id, sk } = e.data;
+    const job = pending.get(id);
+    pending.delete(id);
+    job?.res(sk);
+  };
+  worker.onerror = () => {
+    worker = null;
+    for (const [id, job] of pending) { pending.delete(id); growHere(job.p, job.age, job.seed).then(job.res); }
+  };
+} catch { worker = null; }
 function grow(p, age, seed) {
+  p = JSON.parse(JSON.stringify(p));
+  if (!worker) return growHere(p, age, seed);
   return new Promise((res) => {
     const id = ++jobId;
-    pending.set(id, res);
-    worker.postMessage({ id, p: JSON.parse(JSON.stringify(p)), age, seed });
+    pending.set(id, { res, p, age, seed });
+    worker.postMessage({ id, p, age, seed });
   });
 }
 
@@ -770,8 +786,12 @@ function setWindDir() {
 // ── loop ─────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
-function loop() {
-  const dt = clock.getDelta();
+let lastFrame = 0;
+const saverFps = { value: 30 };
+function loop(now = 0) {
+  if (SAVER && now - lastFrame < 1000 / saverFps.value - 2) { requestAnimationFrame(loop); return; }
+  lastFrame = now;
+  const dt = Math.min(clock.getDelta(), 0.25);
   windUniforms.uTime.value += dt;
   if (state.dayCycle) {
     state.hours = (state.hours + dt * state.cycleSpeed / 60) % 24;
@@ -929,3 +949,62 @@ window.__tree = { fields, get fieldsProgress() { return fieldsProgress; },
   setSpecies: (k) => { state.species = k; P = speciesDefaults(k); P.showLeaves = true; P.shadeDensity = P.shadeDensity ?? 0.22; rebuildGUI(); return regenerate({ frame: true }); },
   frameTree, renderer, scene, rebuildForest, jungle, setMode, cameraView, applyConditions, setWindPreset,
 };
+
+// ── screensaver playlist ─────────────────────────────────────
+// Reads saver.json next to index.html if present:
+//   { "scenes": ["forest:rainforest", "farm:wheat", …], "minutes": 3, "fps": 30,
+//     "dayStart": 6.5, "dayEnd": 18.5, "cycleSpeed": 0.6, "rain": 0.12 }
+async function runSaver() {
+  const fade = document.createElement('div');
+  fade.style.cssText = 'position:fixed;inset:0;background:#000;opacity:1;transition:opacity 2.5s;pointer-events:none;z-index:50';
+  document.body.appendChild(fade);
+  document.body.style.cursor = 'none';
+  let cfg = {};
+  try { const r = await fetch('saver.json', { cache: 'no-store' }); if (r.ok) cfg = await r.json(); } catch { /* defaults */ }
+  const scenes = cfg.scenes || ['forest:rainforest', 'farm:wheat', 'forest:indian', 'farm:mustard', 'forest:coastal', 'farm:rice', 'forest:himalayan', 'farm:sunflower', 'farm:sugarcane'];
+  const minutes = cfg.minutes ?? 3, d0 = cfg.dayStart ?? 6.5, d1 = cfg.dayEnd ?? 18.5;
+  saverFps.value = cfg.fps ?? 30;
+  if (params.get('preview') === '1') saverFps.value = 15;
+  state.cycleSpeed = cfg.cycleSpeed ?? 0.6;
+  state.dayCycle = true;
+  let i = Math.floor(Math.random() * scenes.length);
+  for (;;) {
+    const [kind, key] = scenes[i % scenes.length].split(':');
+    fade.style.opacity = '1';
+    await new Promise((r) => setTimeout(r, 2600));
+    // light: a random daytime hour; weather: mostly fair, sometimes rain
+    if (state.hours < d0 || state.hours > d1 - 0.5) state.hours = d0 + Math.random() * (d1 - d0 - 1);
+    const wr = Math.random();
+    state.weather = wr < (cfg.rain ?? 0.12) ? 'rain' : wr < 0.3 ? 'overcast' : wr < 0.5 ? 'hazy' : 'clear';
+    applyConditions();
+    setWindPreset(WEATHER_WIND[state.weather] || (Math.random() < 0.5 ? 'breeze' : 'windy'));
+    try {
+      if (kind === 'farm' && FARMS[key]) {
+        state.crop = key;
+        state.cropStage = PLANTS[key].stages && Math.random() < 0.35 ? 'green' : 'ripe';
+        if (state.mode !== 'Farm') await setMode('Farm'); else { await buildFields(); buildSkirt(); }
+        cameraView('Over the crop');
+      } else if (kind === 'garden') {
+        await setMode('Garden');
+      } else {
+        const changed = key && key !== state.forestType;
+        if (key) state.forestType = key;
+        if (state.mode !== 'Jungle') await setMode('Jungle');
+        else if (changed) { jungle.disposeVariants(); await buildJungle(); }
+        env.ground.material.color.set(GROUND_TINT[state.forestType] ?? 0x8a7a5a);
+        cameraView('Canopy flyover');
+      }
+    } catch (e) { console.error('saver scene failed', scenes[i % scenes.length], e); }
+    await new Promise((r) => setTimeout(r, 1200));
+    fade.style.opacity = '0';
+    // keep the sun inside the daytime window
+    const end = performance.now() + minutes * 60000;
+    while (performance.now() < end) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (state.hours > d1) { state.hours = d0; applyConditions(); }
+    }
+    i++;
+  }
+}
+if (SAVER) runSaver();
+

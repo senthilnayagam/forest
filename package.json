@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "forest": "node cli/forest.mjs"
+    "forest": "node cli/forest.mjs",
+    "saver:mac": "bash screensaver/mac/build.sh",
+    "saver:mac:install": "bash screensaver/mac/build.sh --install"
   },
   "dependencies": {
     "lil-gui": "^0.20.0",

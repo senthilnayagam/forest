@@ -1,0 +1,9 @@
+{
+  "scenes": ["forest:rainforest", "farm:wheat", "forest:indian", "farm:mustard", "forest:coastal", "farm:rice", "forest:himalayan", "farm:sunflower", "farm:sugarcane"],
+  "minutes": 3,
+  "fps": 30,
+  "dayStart": 6.5,
+  "dayEnd": 18.5,
+  "cycleSpeed": 0.6,
+  "rain": 0.12
+}

@@ -400,7 +400,10 @@ export class Fields {
       const d = dist(x, z);
       if (d < MID - BAND) continue;
       const a = tops.instanceMatrix.array, o = tc * 16;
-      a.set([f.TILE, 0, 0, 0, 0, 1, 0, 0, 0, 0, f.TILE, 0, x, f.H * 0.78, z, 1], o);
+      // a quarter-turn per tile (hashed) hides the repeat of the baked patch
+      const r = ((i * 73856093) ^ (j * 19349663)) >>> 0, q = r % 4, T = f.TILE;
+      const c = [1, 0, -1, 0][q] * T, sn = [0, 1, 0, -1][q] * T, fl = (r >> 3) & 1 ? -1 : 1;
+      a.set([c * fl, 0, -sn * fl, 0, 0, 1, 0, 0, sn, 0, c, 0, x, f.H * 0.78, z, 1], o);
       tops.userData.fade.array[tc] = d < MID + BAND ? -Math.max(0.001, (d - (MID - BAND)) / (2 * BAND)) : 0;
       tc++;
     }

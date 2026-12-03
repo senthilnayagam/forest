@@ -14,6 +14,16 @@ npm run dev        # http://localhost:5173
 npm run build      # static build in dist/
 ```
 
+## Screensaver
+
+`?saver=1` turns the app into a screensaver: no interface, a slow playlist of forest and farm flyovers with the sun moving through the day, the odd rainy scene, and a 30 fps cap. On macOS it is also packaged as a real `.saver` that runs fully offline:
+
+```bash
+npm run saver:mac:install   # needs Node + Xcode Command Line Tools
+```
+
+Then System Settings → Screen Saver → Other → Forest. See [screensaver/mac/README.md](screensaver/mac/README.md) for the playlist options and known macOS issues.
+
 ## Command line: generate trees as local files
 
 The same generator runs in Node without a browser, and writes GLB (or OBJ with PNG textures) files you can drop into Blender, Unreal, Unity or any glTF viewer. It needs Node 18+ and nothing beyond `npm install`.
