@@ -4,6 +4,8 @@ A browser tree generator modelled on the EZ-Tree Pro feature list. Trees are gro
 
 **Live demo:** https://senthilnayagam.github.io/forest/ (rebuilt by GitHub Actions on every push to `main`)
 
+The demo opens on a canopy flyover of a tropical rainforest. The bar at the bottom switches forest type (rainforest, Indian mixed, Himalayan, coastal Kerala, arid Rajasthan) or to a single tree with the full generator panel, and sets the time of day (dawn to night, or a running day cycle), the sky (clear, haze, mist, overcast, rain, thunderstorm) and the wind (still, slow breeze, fast breeze, gale). Add `?mode=Tree` or `?species=mango` to open straight on a single tree, and `&view=Clearing` to start the forest from the ground.
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173

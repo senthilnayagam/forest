@@ -12,6 +12,7 @@ import { ImpostorBaker, impostorMaterial, impostorGeometry, atlasToPNG } from '.
 import { Forest } from './forest.js';
 import { Jungle, JUNGLE_VARIANTS, GROUND_TINT } from './jungle.js';
 import { WEATHER } from './environment.js';
+import { createDemoUI } from './demo-ui.js';
 
 // ── renderer / scene ─────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -50,7 +51,8 @@ const state = {
   windPreset: params.get('wind') || 'breeze',
   wind: 0.35, gust: 0.35, gustSpeed: 6, windDir: 20,
   dayCycle: params.get('cycle') === '1', cycleSpeed: 1.5,
-  mode: params.get('mode') || (params.get('forest') === '1' ? 'Forest' : 'Tree'),
+  // the demo opens on a rainforest canopy flyover; ?species=… or ?mode=Tree opens a single tree
+  mode: params.get('mode') || (params.get('forest') === '1' ? 'Forest' : (params.get('species') || params.get('nodetail') ? 'Tree' : 'Jungle')),
   forestType: params.get('ft') || 'rainforest',
   jungleDensity: +(params.get('jd') || 1), jungleRadius: +(params.get('jr') || 110), jungleLod: 0.8, tour: false,
   grass: params.get('grass') !== '0',
@@ -122,13 +124,14 @@ async function setMode(mode) {
   const isJ = mode === 'Jungle';
   hero.visible = !isJ;
   state.forestMode = mode === 'Forest';
+  if (!isJ) state.tour = false;
   rebuildForest();
   jungle.group.visible = isJ;
   env.setGrass(state.grass, isJ ? 20000 : 90000, isJ ? 16 : 42);
   env.ground.material.color.set(isJ ? GROUND_TINT[state.forestType] ?? 0x8a7a5a : 0xd8d8d8);
   if (isJ) {
     if (!jungle.variants.length) await buildJungle();
-    cameraView('Clearing');
+    cameraView(params.get('view') || 'Canopy flyover');
   } else if (mode === 'Forest') {
     camera.position.set(60, 18, 90); controls.target.set(0, 6, 0);
   } else {
@@ -391,7 +394,7 @@ function updateStats() {
   const hh = Math.floor(state.hours), mm = Math.floor((state.hours % 1) * 60);
   const condLine = `<div>☀ ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · sun ${env.sunElev.toFixed(0)}° · ${W.label} · wind ${state.windPreset} (${state.wind.toFixed(2)}, gusts ${state.gust.toFixed(2)} @ ${state.gustSpeed.toFixed(0)} m/s)</div>`;
   if (state.mode === 'Jungle') {
-    statsEl.innerHTML = `<div class="title">${{ indian: 'Indian mixed forest', himalayan: 'Himalayan hills', coastal: 'Coastal Kerala', arid: 'Arid Rajasthan' }[state.forestType] || 'Jungle'}</div>${condLine}${jungleLine}<div class="dim">${fps.toFixed(0)} fps</div>`;
+    statsEl.innerHTML = `<div class="title">${{ rainforest: 'Tropical rainforest', indian: 'Indian mixed forest', himalayan: 'Himalayan hills', coastal: 'Coastal Kerala', arid: 'Arid Rajasthan' }[state.forestType] || 'Jungle'}</div>${condLine}${jungleLine}<div class="dim">${fps.toFixed(0)} fps</div>`;
     return;
   }
   statsEl.innerHTML = `${condLine}
@@ -661,8 +664,10 @@ function loop() {
     tourT += dt;
     const a = tourT * 0.05;
     const R = state.jungleRadius * 0.45;
-    camera.position.set(Math.cos(a) * R, 38 + Math.sin(tourT * 0.13) * 6, Math.sin(a) * R);
-    controls.target.set(Math.cos(a + 0.5) * R * 0.7, 18, Math.sin(a + 0.5) * R * 0.7);
+    // glide just over the canopy, looking ahead toward the horizon
+    camera.position.set(Math.cos(a) * R, 44 + Math.sin(tourT * 0.13) * 4, Math.sin(a) * R);
+    const b = a + 0.9;
+    controls.target.set(Math.cos(b) * R * 1.3, 28 + Math.sin(tourT * 0.09) * 3, Math.sin(b) * R * 1.3);
   }
   controls.update();
   if (state.mode === 'Jungle') {
@@ -691,8 +696,41 @@ applyConditions();
 if (params.get('wind')) setWindPreset(params.get('wind')); else applyWind();
 env.setGrass(state.grass);
 rebuildGUI();
-regenerate({ frame: true }).then(() => { if (state.mode !== 'Tree') setMode(state.mode); });
+regenerate({ frame: true }).then(() => { if (state.mode !== 'Tree') setMode(state.mode).then(() => demo?.refresh()); });
 loop();
+
+// demo control bar (scenes, time of day, sky, wind)
+let demo = null;
+if (params.get('ui') !== '0') {
+  if (state.mode === 'Jungle') gui.hide();
+  demo = createDemoUI({
+    state,
+    speciesList: () => SPECIES_LIST.map((k) => [k, SPECIES[k].label]),
+    sceneValue: () => (state.mode === 'Jungle' ? state.forestType : 'tree'),
+    async showForest(type) {
+      gui.hide();
+      const changed = type !== state.forestType;
+      state.forestType = type;
+      if (state.mode !== 'Jungle') await setMode('Jungle');
+      else if (changed) { env.ground.material.color.set(GROUND_TINT[type] ?? 0x8a7a5a); jungle.disposeVariants(); await buildJungle(); }
+      env.ground.material.color.set(GROUND_TINT[type] ?? 0x8a7a5a);
+      cameraView('Canopy flyover');
+      gui.controllersRecursive().forEach((c) => c.updateDisplay());
+      demo.refresh();
+    },
+    async showTree() { await setMode('Tree'); gui.show(); gui.open(); gui.controllersRecursive().forEach((c) => c.updateDisplay()); demo.refresh(); },
+    setSpecies(v) {
+      state.species = v; P = speciesDefaults(v); P.showLeaves = true; rebuildGUI(); regenerate({ frame: true });
+    },
+    cameraView: (v) => { cameraView(v); demo.refresh(); },
+    toggleGUI: () => (gui._hidden ? gui.show() : gui.hide()),
+    setTime(h) { state.dayCycle = false; state.hours = h; applyConditions(); gui.controllersRecursive().forEach((c) => c.updateDisplay()); },
+    toggleCycle() { state.dayCycle = !state.dayCycle; gui.controllersRecursive().forEach((c) => c.updateDisplay()); },
+    setWeather(w) { state.weather = w; applyConditions(); setWindPreset(WEATHER_WIND[w]); },
+    setWind: (k) => setWindPreset(k),
+    loadingText: () => (state.mode === 'Jungle' && jungleProgress ? `🌴 Growing the forest… ${jungleProgress}` : ''),
+  });
+}
 
 // handy for scripted captures / debugging
 // Close-up camera for reviews: aims at fruit if the tree has any, else at a
