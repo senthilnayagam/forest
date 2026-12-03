@@ -13,6 +13,8 @@ import { Forest } from './forest.js';
 import { Jungle, JUNGLE_VARIANTS, GROUND_TINT } from './jungle.js';
 import { WEATHER } from './environment.js';
 import { createDemoUI } from './demo-ui.js';
+import { Fields, FARMS } from './fields.js';
+import { PLANTS } from './plants.js';
 
 // ── renderer / scene ─────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -52,8 +54,10 @@ const state = {
   wind: 0.35, gust: 0.35, gustSpeed: 6, windDir: 20,
   dayCycle: params.get('cycle') === '1', cycleSpeed: 1.5,
   // the demo opens on a rainforest canopy flyover; ?species=… or ?mode=Tree opens a single tree
-  mode: params.get('mode') || (params.get('forest') === '1' ? 'Forest' : (params.get('species') || params.get('nodetail') ? 'Tree' : 'Jungle')),
+  mode: ({ garden: 'Garden', farm: 'Farm', tree: 'Tree', jungle: 'Jungle', forest: 'Forest' })[(params.get('mode') || '').toLowerCase()] || params.get('mode') || (params.get('crop') ? 'Farm' : null) || (params.get('forest') === '1' ? 'Forest' : (params.get('species') || params.get('nodetail') ? 'Tree' : 'Jungle')),
   forestType: params.get('ft') || 'rainforest',
+  crop: params.get('crop') || 'wheat',
+  cropStage: params.get('stage') || 'ripe',
   jungleDensity: +(params.get('jd') || 1), jungleRadius: +(params.get('jr') || 110), jungleLod: 0.8, tour: false,
   grass: params.get('grass') !== '0',
   shadows: true,
@@ -112,6 +116,18 @@ function applyConditions() {
 // ── jungle ───────────────────────────────────────────────────
 const jungle = new Jungle({ scene, renderer, baker, env, grow });
 let jungleProgress = '';
+// plants garden and farms
+let fieldsProgress = '';
+const fields = new Fields({ scene, renderer, env, grow: (p, age, seed) => grow(p, age, seed) });
+async function buildFields() {
+  const prog = (i, n, label) => { fieldsProgress = i < n ? `${label} (${i + 1}/${n})` : ''; updateStats(); };
+  if (state.mode === 'Garden' && fields.kind !== 'garden') await fields.garden(prog);
+  if (state.mode === 'Farm' && (fields.kind !== 'farm' || fields.key !== state.crop || fields.stage !== state.cropStage)) {
+    await fields.farmScene(state.crop, state.cropStage, prog);
+    fields.stage = state.cropStage;
+  }
+  fieldsProgress = '';
+}
 async function buildJungle() {
   if (jungle.building) return;
   jungleProgress = 'starting…';
@@ -134,7 +150,7 @@ function canopyTexture(cfg) {
   cv.width = cv.height = S;
   const g = cv.getContext('2d');
   const ca = new THREE.Color(cfg.a), cb = new THREE.Color(cfg.b);
-  g.fillStyle = '#' + ca.clone().multiplyScalar(0.45).getHexString();
+  g.fillStyle = '#' + ca.clone().multiplyScalar(cfg.gap ?? 0.45).getHexString();
   g.fillRect(0, 0, S, S);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -165,9 +181,11 @@ function canopyTexture(cfg) {
 }
 function buildSkirt() {
   if (skirt) { scene.remove(skirt); skirt.geometry.dispose(); skirt.material.map?.dispose(); skirt.material.dispose(); skirt = null; }
-  const cfg = SKIRT[state.forestType];
-  if (!cfg || state.mode !== 'Jungle') return;
-  const r0 = state.jungleRadius * 0.82;
+  // farms get a low line of village trees beyond the fields
+  const farmF = state.mode === 'Farm' ? FARMS[state.crop] : null;
+  const cfg = farmF ? { h: 9, a: '#3a5a22', b: '#5e7436', gap: 0.7 } : SKIRT[state.forestType];
+  if (!cfg || (state.mode !== 'Jungle' && !farmF)) return;
+  const r0 = farmF ? Math.hypot(farmF.W, farmF.D) / 2 + 30 : state.jungleRadius * 0.82;
   const g = new THREE.RingGeometry(r0, 1500, 260, 60);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position, uv = g.attributes.uv, col = [];
@@ -193,16 +211,22 @@ function buildSkirt() {
 async function setMode(mode) {
   state.mode = mode;
   const isJ = mode === 'Jungle';
-  hero.visible = !isJ;
+  const isP = mode === 'Garden' || mode === 'Farm';
+  hero.visible = !isJ && !isP;
+  fields.group.visible = isP;
   state.forestMode = mode === 'Forest';
   if (!isJ) state.tour = false;
   rebuildForest();
   jungle.group.visible = isJ;
-  if (skirt) skirt.visible = isJ;
+  if (skirt) skirt.visible = isJ || mode === 'Farm';
   if (isJ && jungle.variants.length) buildSkirt();
-  env.setGrass(state.grass, isJ ? 20000 : 90000, isJ ? 16 : 42);
-  env.ground.material.color.set(isJ ? GROUND_TINT[state.forestType] ?? 0x8a7a5a : 0xd8d8d8);
-  if (isJ) {
+  env.setGrass(state.grass && mode !== 'Farm', isJ ? 20000 : 90000, isJ ? 16 : 42);
+  env.ground.material.color.set(isJ ? GROUND_TINT[state.forestType] ?? 0x8a7a5a : mode === 'Farm' ? 0xb8a878 : 0xd8d8d8);
+  if (isP) {
+    await buildFields();
+    buildSkirt();
+    cameraView(mode === 'Farm' ? 'Over the crop' : 'Garden tour');
+  } else if (isJ) {
     if (!jungle.variants.length) await buildJungle();
     cameraView(params.get('view') || 'Canopy flyover');
   } else if (mode === 'Forest') {
@@ -213,7 +237,20 @@ async function setMode(mode) {
   updateStats();
 }
 function cameraView(v) {
-  state.tour = v === 'Canopy flyover';
+  state.tour = v === 'Canopy flyover' || v === 'Over the crop' || v === 'Garden tour';
+  if (state.mode === 'Farm') {
+    const F = FARMS[state.crop], H = PLANTS[state.crop].h;
+    if (v === 'Walk the field') { camera.position.set(-F.W / 2 + 2, 1.7, F.D / 2 + 3); controls.target.set(-F.W / 2 + 25, Math.min(H, 1.2), F.D / 2 - 12); }
+    else if (v === 'Field edge') { camera.position.set(0, 1.7 + Math.max(0, H - 1.5), F.D / 2 + 4); controls.target.set(0, H * 0.8, 0); }
+    else if (v === 'Aerial') { camera.position.set(F.W * 0.6, 45, F.D * 0.9); controls.target.set(0, 0, 0); }
+    tourT = 0;
+    return;
+  }
+  if (state.mode === 'Garden') {
+    if (v === 'Overview') { camera.position.set(0, 16, 30); controls.target.set(0, 0, 0); }
+    tourT = 0;
+    return;
+  }
   if (v === 'Clearing') { camera.position.set(0, 1.7, 8); controls.target.set(0, 7, -40); }
   else if (v === 'Forest floor') { const p = jungle.interiorPoint(); camera.position.set(p.x, 1.7, p.z); controls.target.set(p.x - 20, 6, p.z - 12); }
   else if (v === 'Aerial') { camera.position.set(120, 110, 150); controls.target.set(0, 10, 0); }
@@ -466,6 +503,13 @@ function updateStats() {
   const W = WEATHER[state.weather];
   const hh = Math.floor(state.hours), mm = Math.floor((state.hours % 1) * 60);
   const condLine = `<div>☀ ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · sun ${env.sunElev.toFixed(0)}° · ${W.label} · wind ${state.windPreset} (${state.wind.toFixed(2)}, gusts ${state.gust.toFixed(2)} @ ${state.gustSpeed.toFixed(0)} m/s)</div>`;
+  if (state.mode === 'Garden' || state.mode === 'Farm') {
+    const fs = fields.stats || {};
+    const title = state.mode === 'Garden' ? 'Plants garden' : `${FARMS[state.crop].label} · ${state.cropStage === 'green' ? 'growing' : 'ripe'}`;
+    const line = fieldsProgress ? `<div>🌾 preparing: ${fieldsProgress}</div>` : state.mode === 'Farm' ? `<div>🌾 ${fmt(fs.plants || 0)} plants · ${fmt(fs.near || 0)} full + ${fmt(fs.mid || 0)} light drawn · ${fmt(fs.cards || 0)} row cards</div>` : '';
+    statsEl.innerHTML = `<div class="title">${title}</div>${condLine}${line}<div class="dim">${fps.toFixed(0)} fps</div>`;
+    return;
+  }
   if (state.mode === 'Jungle') {
     statsEl.innerHTML = `<div class="title">${{ rainforest: 'Tropical rainforest', indian: 'Indian mixed forest', himalayan: 'Himalayan hills', coastal: 'Coastal Kerala', arid: 'Arid Rajasthan' }[state.forestType] || 'Jungle'}</div>${condLine}${jungleLine}<div class="dim">${fps.toFixed(0)} fps</div>`;
     return;
@@ -652,7 +696,7 @@ function rebuildGUI() {
   lod.close();
 
   const cond = gui.addFolder('Conditions');
-  cond.add(state, 'mode', ['Tree', 'Forest', 'Jungle']).name('Scene').onChange(setMode);
+  cond.add(state, 'mode', ['Tree', 'Forest', 'Jungle', 'Garden', 'Farm']).name('Scene').onChange(setMode);
   cond.add(state, 'hours', 0, 24, 0.05).name('Time of day (h)').onChange(applyConditions).listen();
   cond.add(state, 'dayCycle').name('▶ Run day cycle');
   cond.add(state, 'cycleSpeed', 0.1, 12, 0.1).name('Cycle speed (h/min)');
@@ -733,7 +777,22 @@ function loop() {
     state.hours = (state.hours + dt * state.cycleSpeed / 60) % 24;
     applyConditions();
   }
-  if (state.tour) {
+  if (state.tour && state.mode === 'Farm' && fields.farm) {
+    // glide low over the crop, along the rows and back
+    tourT += dt;
+    const F = fields.farm.F, H = fields.farm.H;
+    const t = tourT * 0.035;
+    const x = Math.sin(t) * F.W * 0.38, z = Math.sin(t * 0.7) * F.D * 0.3;
+    camera.position.set(x, H + 2.2 + Math.sin(tourT * 0.2) * 0.6, z);
+    const t2 = t + 0.25;
+    controls.target.set(Math.sin(t2) * F.W * 0.38 + 6, H * 0.7, Math.sin(t2 * 0.7) * F.D * 0.3);
+  } else if (state.tour && state.mode === 'Garden') {
+    // slow orbit around the beds
+    tourT += dt;
+    const a = tourT * 0.06 + 0.6, R = 21;
+    camera.position.set(Math.cos(a) * R, 7 + Math.sin(tourT * 0.15) * 1.5, Math.sin(a) * R);
+    controls.target.set(0, 0.6, 0);
+  } else if (state.tour) {
     tourT += dt;
     const a = tourT * 0.05;
     const R = state.jungleRadius * 0.3;
@@ -746,6 +805,10 @@ function loop() {
   if (state.mode === 'Jungle') {
     env.fitShadow(new THREE.Vector3(controls.target.x, 10, controls.target.z), 48);
     jungle.update(camera, state.jungleLod);
+  }
+  if (state.mode === 'Farm' || state.mode === 'Garden') {
+    env.fitShadow(new THREE.Vector3(controls.target.x, 2, controls.target.z), state.mode === 'Farm' ? 30 : 26);
+    fields.update(camera);
   }
   env.update(camera, dt);
   renderer.toneMappingExposure = state.exposure * env.exposureMul;
@@ -775,11 +838,22 @@ loop();
 // demo control bar (scenes, time of day, sky, wind)
 let demo = null;
 if (params.get('ui') !== '0') {
-  if (state.mode === 'Jungle') gui.hide();
+  if (['Jungle', 'Garden', 'Farm'].includes(state.mode)) gui.hide();
   demo = createDemoUI({
     state,
     speciesList: () => SPECIES_LIST.map((k) => [k, SPECIES[k].label]),
-    sceneValue: () => (state.mode === 'Jungle' ? state.forestType : 'tree'),
+    sceneValue: () => (state.mode === 'Jungle' ? state.forestType : state.mode === 'Garden' ? 'garden' : state.mode === 'Farm' ? 'farm:' + state.crop : 'tree'),
+    farms: () => Object.entries(FARMS).map(([k, f]) => [k, f.label, PLANTS[k].stages ? true : false]),
+    async showGarden() { gui.hide(); await setMode('Garden'); demo.refresh(); },
+    async showFarm(crop, stage) {
+      gui.hide();
+      state.crop = crop;
+      if (stage) state.cropStage = stage;
+      if (!PLANTS[crop].stages) state.cropStage = 'ripe';
+      if (state.mode !== 'Farm') await setMode('Farm');
+      else { await buildFields(); buildSkirt(); cameraView('Over the crop'); }
+      demo.refresh();
+    },
     async showForest(type) {
       gui.hide();
       const changed = type !== state.forestType;
@@ -801,7 +875,7 @@ if (params.get('ui') !== '0') {
     toggleCycle() { state.dayCycle = !state.dayCycle; gui.controllersRecursive().forEach((c) => c.updateDisplay()); },
     setWeather(w) { state.weather = w; applyConditions(); setWindPreset(WEATHER_WIND[w]); },
     setWind: (k) => setWindPreset(k),
-    loadingText: () => (state.mode === 'Jungle' && jungleProgress ? `🌴 Growing the forest… ${jungleProgress}` : ''),
+    loadingText: () => (state.mode === 'Jungle' && jungleProgress ? `🌴 Growing the forest… ${jungleProgress}` : fieldsProgress ? `🌾 Planting… ${fieldsProgress}` : ''),
   });
 }
 
@@ -849,7 +923,7 @@ function closeup(which = 'auto') {
   return kind;
 }
 
-window.__tree = {
+window.__tree = { fields, get fieldsProgress() { return fieldsProgress; },
   closeup,
   state, get P() { return P; }, asset, regenerate, setView: (v) => { state.view = v; rebuildHero(); }, camera, controls, env, forest,
   setSpecies: (k) => { state.species = k; P = speciesDefaults(k); P.showLeaves = true; P.shadeDensity = P.shadeDensity ?? 0.22; rebuildGUI(); return regenerate({ frame: true }); },

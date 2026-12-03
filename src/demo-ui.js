@@ -21,6 +21,9 @@ const css = `
   background: rgba(16, 20, 16, 0.62); backdrop-filter: blur(8px); color: #eef3ea;
   font: 12px/1.2 ui-sans-serif, system-ui, -apple-system, sans-serif; box-shadow: 0 4px 24px rgba(0,0,0,0.25); }
 #demo .grp { display: flex; align-items: center; gap: 4px; }
+#demo .tabs { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(0,0,0,0.25); }
+#demo .tabs button { border: none; background: transparent; padding: 5px 10px; }
+#demo .tabs button.on { background: #e9f2dc; color: #17210f; }
 #demo .lbl { opacity: 0.6; margin-right: 2px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
 #demo button, #demo select { font: inherit; color: inherit; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
   border-radius: 8px; padding: 5px 8px; cursor: pointer; }
@@ -63,11 +66,30 @@ export function createDemoUI(api) {
     return b;
   };
 
-  // scene: a forest type, or a single tree with the generator settings
+  // two tabs: Trees (forests and the single-tree generator) and
+  // Plants & farms (the garden showcase and crop fields)
+  const tab = () => (['Garden', 'Farm'].includes(api.state.mode) ? 'plants' : 'trees');
+  const tabs = el('div', { className: 'tabs' });
+  const tabBtn = (id, text) => {
+    const b = el('button', { textContent: text });
+    b.onclick = () => { if (tab() === id) return; if (id === 'plants') api.showGarden(); else api.showForest(api.state.forestType); refresh(); };
+    b.dataset.tab = id;
+    tabs.append(b);
+    return b;
+  };
+  tabBtn('trees', '🌳 Trees'); tabBtn('plants', '🌾 Plants & farms');
   const sceneSel = select([...FOREST_TYPES, ['tree', '🌳 Single tree (generator)']], api.sceneValue(), (v) => {
     if (v === 'tree') api.showTree(); else api.showForest(v);
     refresh();
   });
+  const plantSel = select([['garden', '🌿 Plants garden (all species)'], ...api.farms().map(([k, label]) => ['farm:' + k, '🌾 ' + label])], api.sceneValue(), (v) => {
+    if (v === 'garden') api.showGarden(); else api.showFarm(v.slice(5));
+    refresh();
+  });
+  const stageSel = select([['ripe', 'Ripe, ready to harvest'], ['green', 'Growing (green)']], api.state.cropStage, (v) => api.showFarm(api.state.crop, v));
+  const PLANT_VIEWS = { Garden: [['Garden tour', 'Orbit'], ['Overview', 'Overview']], Farm: [['Over the crop', 'Fly over the crop'], ['Walk the field', 'Walk the rows'], ['Field edge', 'Field edge'], ['Aerial', 'Aerial']] };
+  const plantView = el('select');
+  plantView.onchange = () => api.cameraView(plantView.value);
   const speciesSel = select(api.speciesList(), api.state.species, (v) => api.setSpecies(v));
   const viewSel = select(VIEWS, 'Canopy flyover', (v) => api.cameraView(v));
   const settingsBtn = el('button', { textContent: '⚙ Tree settings', title: 'Show or hide the full generator panel' });
@@ -79,15 +101,30 @@ export function createDemoUI(api) {
   const skySel = select(SKIES, api.state.weather, (v) => { api.setWeather(v); refresh(); });
   const windBtns = WINDS.map(([k, name]) => btn(name, `Wind: ${name}`, () => api.setWind(k), () => api.state.windPreset === k));
 
-  const sceneGrp = group('Scene', sceneSel, speciesSel, viewSel, settingsBtn);
-  bar.append(sceneGrp, group('Time', ...timeBtns, cycleBtn), group('Sky', skySel), group('Wind', ...windBtns));
+  const sceneGrp = group('Scene', sceneSel, speciesSel, viewSel, settingsBtn, plantSel, stageSel, plantView);
+  bar.append(tabs, sceneGrp, group('Time', ...timeBtns, cycleBtn), group('Sky', skySel), group('Wind', ...windBtns));
 
+  let lastPlantMode = null;
   function refresh() {
-    const isTree = api.state.mode !== 'Jungle';
-    sceneSel.value = api.sceneValue();
+    const plants = tab() === 'plants';
+    for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === tab());
+    const isTree = !plants && api.state.mode !== 'Jungle';
+    sceneSel.style.display = plants ? 'none' : '';
+    plantSel.style.display = plantView.style.display = plants ? '' : 'none';
+    if (plants) {
+      plantSel.value = api.sceneValue();
+      const farm = api.state.mode === 'Farm';
+      stageSel.style.display = farm && api.farms().find((f) => f[0] === api.state.crop)?.[2] ? '' : 'none';
+      stageSel.value = api.state.cropStage;
+      if (lastPlantMode !== api.state.mode) {
+        plantView.replaceChildren(...PLANT_VIEWS[api.state.mode].map(([v, t]) => el('option', { value: v, textContent: t })));
+        lastPlantMode = api.state.mode;
+      }
+    } else { stageSel.style.display = 'none'; lastPlantMode = null; }
+    if (!plants) sceneSel.value = api.sceneValue();
     speciesSel.style.display = isTree ? '' : 'none';
     settingsBtn.style.display = isTree ? '' : 'none';
-    viewSel.style.display = isTree ? 'none' : '';
+    viewSel.style.display = isTree || plants ? 'none' : '';
     if (!isTree) viewSel.value = api.state.tour ? 'Canopy flyover' : viewSel.value;
     speciesSel.value = api.state.species;
     skySel.value = api.state.weather;

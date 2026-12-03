@@ -6,6 +6,8 @@ A browser tree generator modelled on the EZ-Tree Pro feature list. Trees are gro
 
 The demo opens on a canopy flyover of a tropical rainforest. The bar at the bottom switches forest type (rainforest, Indian mixed, Himalayan, coastal Kerala, arid Rajasthan) or to a single tree with the full generator panel, and sets the time of day (dawn to night, or a running day cycle), the sky (clear, haze, mist, overcast, rain, thunderstorm) and the wind (still, slow breeze, fast breeze, gale). Add `?mode=Tree` or `?species=mango` to open straight on a single tree, and `&view=Clearing` to start the forest from the ground.
 
+The **🌾 Plants & farms** tab has a plants garden — labelled beds of grasses (doob, kans, lemongrass, napier, fountain grass), herbs (tulsi, mint, aloe vera, marigold, turmeric), shrubs (hibiscus, bougainvillea, jasmine, oleander, lantana) and field crops — and whole farms of one crop: wheat, rice paddy, sugarcane, maize, pearl millet, mustard in bloom, cotton, sunflower and chilli, with wheat, rice and the others shown ripe or green. You can fly over the crop, walk the rows or stand at the field's edge. Links: `?mode=garden`, `?crop=rice&stage=green`.
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173
@@ -22,6 +24,9 @@ npm run forest -- gen mango --age 40 --seed 7           # → trees/mango_7_40y.
 npm run forest -- gen banyan peepal --lods all --json   # one GLB per tree with LOD0–3 nodes, plus stats
 npm run forest -- gen coconut --count 5 --format obj    # five coconuts, OBJ + MTL + PNG
 npm run forest -- gen --all --age 30 --out exports/     # every species (about a minute)
+npm run forest -- gen hibiscus bougainvillea            # shrubs use the tree generator too
+npm run forest -- plant wheat rice sugarcane            # grasses, herbs and crops (vertex-coloured GLB)
+npm run forest -- plant wheat --stage green --format obj
 ```
 
 Or link it once with `npm link` and call `forest gen …` directly. Options: `--age`, `--seed`, `--count`, `--season spring|summer|autumn|winter`, `--lods 0|1|2|3|all`, `--tris <n>` (cap the full-detail mesh), `--format glb|obj`, `--tex <px>`, `--no-leaves`, `--no-fruit`, `--out <dir>`, `--json`. Bark and leaves are the same procedural textures as the web app; a small built-in software canvas (`cli/canvas2d.mjs`) draws the leaf atlases, so there are no native dependencies.

@@ -53,7 +53,7 @@ const base = {
   },
 };
 
-function sp(name, label, over) {
+export function sp(name, label, over) {
   const s = structuredClone(base);
   for (const k of Object.keys(over)) {
     if (k === 'bark' || k === 'leaf') Object.assign(s[k], over[k]);
