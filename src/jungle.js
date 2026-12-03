@@ -286,20 +286,30 @@ export class Jungle {
         l.customDepthMaterial = v.mats.leafDepth;
         b.frustumCulled = l.frustumCulled = false;
         b.count = l.count = 0;
+        // per-instance LOD cross-fade value (see FADE_* in wind.js); the
+        // geometries belong to this jungle only, so the attribute is safe here
+        const fade = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+        fade.setUsage(THREE.DynamicDrawUsage);
+        lod.branches.setAttribute('aFade', fade);
+        lod.leaves.setAttribute('aFade', fade);
         meshes.push(b, l);
         let f = null;
         if (lod.fruit?.attributes.position) {
           f = new THREE.InstancedMesh(lod.fruit, v.mats.fruit, N);
           f.castShadow = k <= 1; f.frustumCulled = false; f.count = 0;
+          lod.fruit.setAttribute('aFade', fade);
           meshes.push(f);
         }
-        return { b, l, f, tris: lod.tris };
+        return { b, l, f, fade, tris: lod.tris };
       });
       let imp = null;
       if (v.impostor) {
         imp = new THREE.InstancedMesh(impostorGeometry(v.impostor), impostorMaterial(v.impostor, this.env.shared), N);
         imp.frustumCulled = false;
         imp.count = 0;
+        imp.userData.fade = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+        imp.userData.fade.setUsage(THREE.DynamicDrawUsage);
+        imp.geometry.setAttribute('aFade', imp.userData.fade);
         imp.userData.ownGeo = true;
         meshes.push(imp);
       }
@@ -312,38 +322,77 @@ export class Jungle {
   update(camera, distScale = 1) {
     if (!this.group.visible) return;
     const cam = camera.position;
+    const now = performance.now() / 1000;
     let tris = 0, drawn = 0;
     const perLayer = {};
+    // LOD changes dissolve over FADE seconds: while a tree is changing level
+    // it is drawn at both levels with complementary dither masks (only the
+    // few trees mid-switch pay for the double draw). HYST keeps a tree that
+    // sits right on a threshold from flickering between levels.
+    const FADE = 0.45, HYST = 0.05;
     for (const set of this.sets) {
       const { v, T, levels, imp } = set;
       const H = Math.max(v.H, 2);
       const th = v.isFern ? [16 * distScale, 38 * distScale] : [1.6, 3.5, 7, 13].map((x) => Math.max(x * H, x * 6) * distScale);
       const maxD = v.isFern ? 70 * distScale : Infinity;
-      const counts = new Array(levels.length + 1).fill(0);
-      for (const t of T) {
-        const d = t.p.distanceTo(cam) / t.s;
-        if (d > maxD) continue;
+      const nL = levels.length;
+      const lastK = imp ? nL : nL - 1;
+      if (!set.lvl || set.lvl.length !== T.length) {
+        set.lvl = new Int8Array(T.length).fill(-2); // -2 unknown, -1 hidden
+        set.prev = new Int8Array(T.length).fill(-1);
+        set.t0 = new Float32Array(T.length);
+      }
+      const { lvl, prev, t0 } = set;
+      const counts = new Array(nL + 1).fill(0);
+      const put = (k, m, a) => {
+        if (k < 0) return;
+        if (k >= nL) {
+          const c = counts[nL]++; imp.setMatrixAt(c, m); imp.userData.fade.array[c] = a; return;
+        }
+        const L = levels[k], c = counts[k]++;
+        L.b.setMatrixAt(c, m); L.l.setMatrixAt(c, m); L.f?.setMatrixAt(c, m);
+        L.fade.array[c] = a;
+      };
+      const levelAt = (d) => {
+        if (d > maxD) return -1;
         let k = 0;
         while (k < th.length && d > th[k]) k++;
-        if (k >= levels.length) {
-          if (imp) { imp.setMatrixAt(counts[levels.length]++, t.m); continue; }
-          k = levels.length - 1;
+        return Math.min(k, lastK);
+      };
+      for (let i = 0; i < T.length; i++) {
+        const t = T[i];
+        const d = t.p.distanceTo(cam) / t.s;
+        const cur = lvl[i];
+        let k = levelAt(d);
+        if (cur >= -1 && k !== cur) {
+          // hysteresis: only switch once clearly past the threshold
+          const kLo = levelAt(d * (1 - HYST)), kHi = levelAt(d * (1 + HYST));
+          const inRange = (x) => (x === -1 ? kHi === -1 || kLo === -1 : (kLo === -1 ? false : x >= kLo) && (kHi === -1 || x <= kHi));
+          if (inRange(cur)) k = cur;
         }
-        const c = counts[k]++;
-        levels[k].b.setMatrixAt(c, t.m);
-        levels[k].l.setMatrixAt(c, t.m);
-        levels[k].f?.setMatrixAt(c, t.m);
+        if (cur === -2) { lvl[i] = k; prev[i] = -1; t0[i] = -1e9; }
+        else if (k !== cur) { prev[i] = cur; lvl[i] = k; t0[i] = now; }
+        const age = now - t0[i];
+        if (age < FADE && prev[i] !== lvl[i]) {
+          const a = Math.min(0.999, Math.max(0.001, age / FADE));
+          put(prev[i], t.m, 1 - a); // outgoing level keeps its (1 - a) share
+          put(lvl[i], t.m, -a);     // incoming level fills in the rest
+        } else {
+          put(lvl[i], t.m, 0);
+        }
       }
       levels.forEach((L, k) => {
         L.b.count = L.l.count = counts[k];
         L.b.instanceMatrix.needsUpdate = L.l.instanceMatrix.needsUpdate = true;
+        L.fade.needsUpdate = true;
         if (L.f) { L.f.count = counts[k]; L.f.instanceMatrix.needsUpdate = true; }
         tris += counts[k] * L.tris;
         drawn += counts[k];
       });
       if (imp) {
-        imp.count = counts[levels.length];
+        imp.count = counts[nL];
         imp.instanceMatrix.needsUpdate = true;
+        imp.userData.fade.needsUpdate = true;
         tris += imp.count * 2;
         drawn += imp.count;
       }

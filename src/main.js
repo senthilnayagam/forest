@@ -117,8 +117,79 @@ async function buildJungle() {
   jungleProgress = 'starting…';
   await jungle.buildVariants((i, n, label) => { jungleProgress = i < n ? `growing ${label} (${i + 1}/${n})` : ''; updateStats(); }, state.forestType);
   jungle.place({ radius: state.jungleRadius, density: state.jungleDensity });
+  buildSkirt();
   updateStats();
 }
+// Distant canopy: a rolling green carpet from just inside the jungle's edge
+// to the horizon, so the forest reads as endless from the flyover instead of
+// ending in bare ground.
+const SKIRT = {
+  rainforest: { h: 27, a: '#2f5a24', b: '#5d8a34' }, indian: { h: 17, a: '#46602a', b: '#7c8a3c' },
+  himalayan: { h: 22, a: '#24402a', b: '#3f5e34' }, coastal: { h: 15, a: '#3e6428', b: '#6f9a3a' },
+};
+let skirt = null;
+function canopyTexture(cfg) {
+  // a tile of overlapping tree crowns: dark gaps, lit tops, varied greens
+  const S = 512, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const ca = new THREE.Color(cfg.a), cb = new THREE.Color(cfg.b);
+  g.fillStyle = '#' + ca.clone().multiplyScalar(0.45).getHexString();
+  g.fillRect(0, 0, S, S);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let n = 0; n < 900; n++) {
+    const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * rnd() * 34;
+    const c = ca.clone().lerp(cb, rnd()).multiplyScalar(0.75 + rnd() * 0.45);
+    for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const gr = g.createRadialGradient(x + dx - r * 0.3, y + dy - r * 0.35, r * 0.1, x + dx, y + dy, r);
+      gr.addColorStop(0, '#' + c.clone().multiplyScalar(1.08).getHexString());
+      gr.addColorStop(0.7, '#' + c.getHexString());
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // leafy speckle so close crowns read as foliage, not smooth blobs
+  const img = g.getImageData(0, 0, S, S), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const k = 0.72 + rnd() * 0.5;
+    d[i] *= k; d[i + 1] *= k; d[i + 2] *= k;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function buildSkirt() {
+  if (skirt) { scene.remove(skirt); skirt.geometry.dispose(); skirt.material.map?.dispose(); skirt.material.dispose(); skirt = null; }
+  const cfg = SKIRT[state.forestType];
+  if (!cfg || state.mode !== 'Jungle') return;
+  const r0 = state.jungleRadius * 0.82;
+  const g = new THREE.RingGeometry(r0, 1500, 260, 60);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position, uv = g.attributes.uv, col = [];
+  const c = new THREE.Color();
+  const n2 = (x, z) => Math.sin(x * 0.051 + Math.sin(z * 0.037) * 2.1) * Math.cos(z * 0.043 - Math.sin(x * 0.029) * 1.7);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
+    const roll = n2(x * 0.6, z * 0.6) * 0.7 + n2(x * 1.9 + 13, z * 1.9 - 7) * 0.3;
+    // rises out of the ground just inside the real trees' edge
+    const rim = THREE.MathUtils.smoothstep(r, r0, r0 + 30);
+    pos.setY(i, (cfg.h + roll * 2.5) * rim - 2 * (1 - rim));
+    uv.setXY(i, x / 70, z / 70);
+    c.setScalar(0.8 + roll * 0.15);
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  skirt = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: canopyTexture(cfg), vertexColors: true, side: THREE.DoubleSide }));
+  skirt.receiveShadow = false;
+  scene.add(skirt);
+}
+
 async function setMode(mode) {
   state.mode = mode;
   const isJ = mode === 'Jungle';
@@ -127,6 +198,8 @@ async function setMode(mode) {
   if (!isJ) state.tour = false;
   rebuildForest();
   jungle.group.visible = isJ;
+  if (skirt) skirt.visible = isJ;
+  if (isJ && jungle.variants.length) buildSkirt();
   env.setGrass(state.grass, isJ ? 20000 : 90000, isJ ? 16 : 42);
   env.ground.material.color.set(isJ ? GROUND_TINT[state.forestType] ?? 0x8a7a5a : 0xd8d8d8);
   if (isJ) {
@@ -616,7 +689,7 @@ function rebuildGUI() {
     jungle.disposeVariants(); await buildJungle();
   });
   j.add(state, 'jungleDensity', 0.2, 2.5, 0.05).name('Density ×').onFinishChange(() => jungle.variants.length && jungle.place({ radius: state.jungleRadius, density: state.jungleDensity }));
-  j.add(state, 'jungleRadius', 40, 250, 5).name('Area radius (m)').onFinishChange(() => jungle.variants.length && jungle.place({ radius: state.jungleRadius, density: state.jungleDensity }));
+  j.add(state, 'jungleRadius', 40, 250, 5).name('Area radius (m)').onFinishChange(() => { if (jungle.variants.length) { jungle.place({ radius: state.jungleRadius, density: state.jungleDensity }); buildSkirt(); } });
   j.add(state, 'jungleLod', 0.3, 2.5, 0.05).name('LOD distance ×');
   j.add(jact, 'rescatter').name('Re-scatter');
   j.add(jact, 'regrow').name('Regrow all variants');
@@ -663,11 +736,11 @@ function loop() {
   if (state.tour) {
     tourT += dt;
     const a = tourT * 0.05;
-    const R = state.jungleRadius * 0.45;
+    const R = state.jungleRadius * 0.3;
     // glide just over the canopy, looking ahead toward the horizon
     camera.position.set(Math.cos(a) * R, 44 + Math.sin(tourT * 0.13) * 4, Math.sin(a) * R);
-    const b = a + 0.9;
-    controls.target.set(Math.cos(b) * R * 1.3, 28 + Math.sin(tourT * 0.09) * 3, Math.sin(b) * R * 1.3);
+    const b = a + 0.75;
+    controls.target.set(Math.cos(b) * R * 1.1, 28 + Math.sin(tourT * 0.09) * 3, Math.sin(b) * R * 1.1);
   }
   controls.update();
   if (state.mode === 'Jungle') {

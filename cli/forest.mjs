@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+// forest CLI: grow trees with the same generator as the web app and save them
+// as local files (GLB or OBJ, with PNG textures), no browser needed.
+//
+//   node cli/forest.mjs list
+//   node cli/forest.mjs gen mango --age 60 --seed 7 --out trees/
+//   node cli/forest.mjs gen mango neem peepal --lods all --format glb
+//   node cli/forest.mjs gen --all --age 40 --out trees/
+//
+// Run `node cli/forest.mjs help` for every option.
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { installCanvasShim } from './canvas2d.mjs';
+installCanvasShim();
+const { SPECIES, SPECIES_LIST, speciesDefaults } = await import('../src/species.js');
+const { growTree } = await import('../src/growth.js');
+const { meshTree, detailFromQuality, qualityForTarget } = await import('../src/mesher.js');
+const { barkTextures, leafAtlas } = await import('../src/textures.js');
+const { GLBWriter } = await import('./glb.mjs');
+const { encodePNG } = await import('./png.mjs');
+
+const HELP = `forest — procedural tree generator (CLI)
+
+Usage
+  forest list                         list species keys and names
+  forest gen <species...> [options]   grow trees and write files
+  forest gen --all [options]          every species
+
+Options
+  --age <years>        tree age, 1–100 (default 60)
+  --seed <n>           random seed (default 1234); several trees: seed, seed+1, …
+  --count <n>          trees per species with consecutive seeds (default 1)
+  --season <s>         spring | summer | autumn | winter (default summer)
+  --lods <l>           0 (full detail, default), 1, 2, 3, or all (one file, a node per LOD)
+  --tris <n>           cap the full-detail mesh at about n triangles
+  --format <f>         glb (default) or obj (writes .obj + .mtl + PNGs)
+  --tex <px>           bark texture size (default 512; leaf atlas is 2×)
+  --no-leaves          bark only          --no-fruit   leave out fruit and flowers
+  --out <dir>          output folder (default ./trees)
+  --json               also write a .json with the tree's stats and parameters
+  --quiet              less output
+
+Examples
+  forest gen mango --age 40 --seed 7
+  forest gen banyan peepal --lods all --out exports/
+  forest gen coconut --count 5 --format obj
+`;
+
+// ── args ────────────────────────────────────────────────────
+const argv = process.argv.slice(2);
+const cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
+const opt = { age: 60, seed: 1234, count: 1, season: 'summer', lods: '0', format: 'glb', tex: 512, out: 'trees', leaves: true, fruit: true, json: false, quiet: false, all: false, tris: 0 };
+const names = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  const val = () => { const v = argv[++i]; if (v === undefined) fail(`${a} needs a value`); return v; };
+  if (a === '--age') opt.age = +val();
+  else if (a === '--seed') opt.seed = +val();
+  else if (a === '--count') opt.count = Math.max(1, +val());
+  else if (a === '--season') opt.season = val();
+  else if (a === '--lods' || a === '--lod') opt.lods = val();
+  else if (a === '--tris') opt.tris = +val();
+  else if (a === '--format') opt.format = val().toLowerCase();
+  else if (a === '--tex') opt.tex = +val();
+  else if (a === '--out' || a === '-o') opt.out = val();
+  else if (a === '--no-leaves') opt.leaves = false;
+  else if (a === '--no-fruit') opt.fruit = false;
+  else if (a === '--json') opt.json = true;
+  else if (a === '--quiet' || a === '-q') opt.quiet = true;
+  else if (a === '--all') opt.all = true;
+  else if (a === '-h' || a === '--help') { console.log(HELP); process.exit(0); }
+  else if (a.startsWith('-')) fail(`unknown option ${a}`);
+  else names.push(a.toLowerCase());
+}
+function fail(msg) { console.error(`forest: ${msg}\n\nRun "forest help" for usage.`); process.exit(1); }
+
+if (cmd === 'help') { console.log(HELP); process.exit(0); }
+if (cmd === 'list') {
+  for (const k of SPECIES_LIST) console.log(k.padEnd(14), SPECIES[k].label);
+  process.exit(0);
+}
+if (cmd !== 'gen') fail(`unknown command "${cmd}"`);
+const list = opt.all ? SPECIES_LIST : names;
+if (!list.length) fail('name at least one species (see "forest list"), or use --all');
+for (const n of list) if (!SPECIES[n]) fail(`no species "${n}" (see "forest list")`);
+if (!['glb', 'obj'].includes(opt.format)) fail('--format must be glb or obj');
+if (!['spring', 'summer', 'autumn', 'winter'].includes(opt.season)) fail('--season must be spring, summer, autumn or winter');
+if (!(opt.age >= 1 && opt.age <= 200)) fail('--age must be between 1 and 200');
+const lodSet = opt.lods === 'all' ? [0, 1, 2, 3] : [Math.min(3, Math.max(0, +opt.lods | 0))];
+fs.mkdirSync(opt.out, { recursive: true });
+
+// ── same per-season tweaks as the web app ───────────────────
+function meshParams(P) {
+  const p = structuredClone(P);
+  p.showLeaves = opt.leaves;
+  if (opt.season !== 'spring') p.leaf.blossom = null;
+  if (p.leaf.flowers && opt.season !== 'winter') p.leaf.blossom = p.leaf.flowers;
+  if (opt.season === 'spring' && p.leaf.type === 'broad') p.leaf.size *= 0.85;
+  if (!opt.fruit) { p.fruit = null; p.leaf.blossom = null; }
+  return p;
+}
+function seasonLeafColor(P) {
+  const c = new THREE.Color(P.leaf.color);
+  if (opt.season === 'spring' && P.leaf.type === 'broad') c.lerp(new THREE.Color('#a8c84a'), 0.35);
+  if (opt.season === 'autumn' && P.leaf.type === 'broad') c.set('#d29a3a');
+  return '#' + c.getHexString();
+}
+const LOD_TARGETS = [Infinity, 30000, 9000, 2500];
+const pngOf = (canvas) => encodePNG(canvas.rgba(), canvas.width, canvas.height);
+
+// ── generate ────────────────────────────────────────────────
+const t00 = Date.now();
+let written = 0;
+for (const name of list) {
+  for (let n = 0; n < opt.count; n++) {
+    const seed = opt.seed + n;
+    const t0 = Date.now();
+    const P = speciesDefaults(name);
+    const sk = growTree(structuredClone(P), opt.age, seed);
+    const p = meshParams(P);
+    const mopts = { seed, season: opt.season };
+    const lods = lodSet.map((k) => {
+      let target = LOD_TARGETS[k];
+      if (k === 0 && opt.tris > 0) target = opt.tris;
+      const q = Number.isFinite(target) ? qualityForTarget(sk, p, target, mopts).q : 1;
+      return { k, q, ...meshTree(sk, p, detailFromQuality(q), mopts) };
+    });
+    // textures (procedural, same code as the browser)
+    const bark = barkTextures(P.bark.style, P.bark.tint, P.bark.depth, opt.tex);
+    const blossom = opt.season === 'winter' || !opt.fruit ? null : (P.leaf.flowers || (opt.season === 'spring' ? P.leaf.blossom : null));
+    const atlas = opt.leaves ? leafAtlas(P.leaf, seasonLeafColor(P), blossom, opt.tex * 2) : null;
+    const base = `${name}_${seed}_${opt.age}y${opt.season !== 'summer' ? '_' + opt.season : ''}${opt.lods === 'all' ? '_lods' : ''}`;
+    const tex = { barkMap: pngOf(bark.map.image), barkNormal: pngOf(bark.normalMap.image), leaves: atlas ? pngOf(atlas.canvas) : null };
+    const files = opt.format === 'glb' ? writeGLB(base, lods, tex, { name, seed, sk, P }) : writeOBJ(base, lods, tex);
+    if (opt.json) {
+      const stats = {
+        species: name, label: P.label, seed, age: opt.age, season: opt.season,
+        height_m: +sk.height.toFixed(2), crown_diameter_m: +(sk.extent * 2).toFixed(2), trunk_diameter_cm: Math.round(sk.radius[0] * 200),
+        internodes: sk.count, lods: lods.map((l) => ({ lod: l.k, triangles: l.tris, leafCards: l.leafCount, fruit: l.fruitCount || 0 })), params: P,
+      };
+      const f = path.join(opt.out, base + '.json');
+      fs.writeFileSync(f, JSON.stringify(stats, null, 2));
+      files.push(f);
+    }
+    written += files.length;
+    if (!opt.quiet) {
+      console.log(`${P.label.padEnd(26)} seed ${String(seed).padEnd(6)} ${sk.height.toFixed(1).padStart(5)} m  trunk ${String(Math.round(sk.radius[0] * 200)).padStart(3)} cm  ` +
+        `${lods.map((l) => `L${l.k} ${(l.tris / 1000).toFixed(1)}k`).join(' ')} tris  ${((Date.now() - t0) / 1000).toFixed(1)} s  → ${files[0]}`);
+    }
+    for (const l of lods) { l.branches.dispose(); l.leaves?.dispose(); l.fruit?.dispose(); }
+  }
+}
+if (!opt.quiet) console.log(`\n${written} file(s) in ${path.resolve(opt.out)} (${((Date.now() - t00) / 1000).toFixed(1)} s)`);
+
+function writeGLB(base, lods, tex, meta) {
+  const w = new GLBWriter();
+  const barkMat = w.material({
+    name: 'bark', pbrMetallicRoughness: { baseColorTexture: { index: w.image(tex.barkMap, 'bark_albedo') }, metallicFactor: 0, roughnessFactor: 0.95 },
+    normalTexture: { index: w.image(tex.barkNormal, 'bark_normal') },
+  });
+  const leafMat = tex.leaves ? w.material({
+    name: 'leaves', pbrMetallicRoughness: { baseColorTexture: { index: w.image(tex.leaves, 'leaf_atlas') }, metallicFactor: 0, roughnessFactor: 0.88 },
+    alphaMode: 'MASK', alphaCutoff: 0.5, doubleSided: true,
+  }) : -1;
+  const fruitMat = w.material({ name: 'fruit', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.5 } });
+  const H = meta.sk.height;
+  const lodNodes = lods.map((l) => {
+    const kids = [];
+    const add = (part, g, mat) => { if (!g || mat < 0) return; const m = w.mesh(`LOD${l.k}_${part}`, g, mat); if (m !== null) kids.push(w.node({ name: `LOD${l.k}_${part}`, mesh: m })); };
+    add('branches', l.branches, barkMat);
+    add('leaves', l.leaves, leafMat);
+    add('fruit', l.fruit, fruitMat);
+    return w.node({ name: `LOD${l.k}`, children: kids, extras: { lodLevel: l.k, switchDistance: +([0, 1.6, 3.5, 7][l.k] * H).toFixed(2), triangles: l.tris } });
+  });
+  const root = w.node({ name: base, children: lodNodes, extras: { generator: 'forest tree generator', species: meta.name, seed: meta.seed, age: opt.age, season: opt.season, height: +H.toFixed(2) } });
+  const f = path.join(opt.out, base + '.glb');
+  fs.writeFileSync(f, w.toBuffer([root]));
+  return [f];
+}
+
+function writeOBJ(base, lods, tex) {
+  const files = [];
+  const png = (key, buf) => { const f = path.join(opt.out, `${base}_${key}.png`); fs.writeFileSync(f, buf); files.push(f); return path.basename(f); };
+  const barkA = png('bark', tex.barkMap), barkN = png('bark_normal', tex.barkNormal);
+  const leafA = tex.leaves ? png('leaves', tex.leaves) : null;
+  const mtl = [`newmtl bark\nKd 1 1 1\nmap_Kd ${barkA}\nnorm ${barkN}\nmap_Bump ${barkN}`];
+  if (leafA) mtl.push(`newmtl leaves\nKd 1 1 1\nmap_Kd ${leafA}\nmap_d ${leafA}`);
+  mtl.push('newmtl fruit\nKd 0.8 0.6 0.2');
+  const mtlFile = path.join(opt.out, base + '.mtl');
+  fs.writeFileSync(mtlFile, mtl.join('\n\n') + '\n');
+  const out = [`# forest tree generator\nmtllib ${path.basename(mtlFile)}`];
+  let vBase = 1;
+  for (const l of lods) {
+    for (const [part, g, mat] of [['branches', l.branches, 'bark'], ['leaves', leafA ? l.leaves : null, 'leaves'], ['fruit', l.fruit, 'fruit']]) {
+      const a = g?.attributes;
+      if (!a?.position?.count) continue;
+      out.push(`o LOD${l.k}_${part}\nusemtl ${mat}`);
+      const P = a.position.array, N = a.normal?.array, U = a.uv?.array, C = a.color?.array, n = a.position.count, lines = [];
+      for (let i = 0; i < n; i++) lines.push(C ? `v ${P[i * 3].toFixed(4)} ${P[i * 3 + 1].toFixed(4)} ${P[i * 3 + 2].toFixed(4)} ${C[i * 3].toFixed(3)} ${C[i * 3 + 1].toFixed(3)} ${C[i * 3 + 2].toFixed(3)}` : `v ${P[i * 3].toFixed(4)} ${P[i * 3 + 1].toFixed(4)} ${P[i * 3 + 2].toFixed(4)}`);
+      if (U) for (let i = 0; i < n; i++) lines.push(`vt ${U[i * 2].toFixed(5)} ${U[i * 2 + 1].toFixed(5)}`);
+      if (N) for (let i = 0; i < n; i++) lines.push(`vn ${N[i * 3].toFixed(4)} ${N[i * 3 + 1].toFixed(4)} ${N[i * 3 + 2].toFixed(4)}`);
+      const I = g.index ? g.index.array : null, tri = I ? I.length / 3 : n / 3;
+      for (let t = 0; t < tri; t++) {
+        const f = [0, 1, 2].map((j) => (I ? I[t * 3 + j] : t * 3 + j) + vBase);
+        lines.push('f ' + f.map((x) => (U && N ? `${x}/${x}/${x}` : N ? `${x}//${x}` : `${x}`)).join(' '));
+      }
+      out.push(lines.join('\n'));
+      vBase += n;
+    }
+  }
+  const f = path.join(opt.out, base + '.obj');
+  fs.writeFileSync(f, out.join('\n') + '\n');
+  return [f, mtlFile, ...files];
+}

@@ -126,12 +126,14 @@ export function impostorMaterial(bake, uniforms) {
       ${GUST_GLSL}
       varying vec2 vUvA; varying vec2 vUvB; varying float vBlend;
       varying vec3 vRight; varying vec3 vFwd; varying float vFogDepth;
+      attribute float aFade; varying float vFade;
       vec2 frameUv(float f, vec2 uv) {
         f = mod(f, uFrames);
         float cx = mod(f, uCols), cy = floor(f / uCols);
         return vec2((cx + uv.x) / uCols, 1.0 - (cy + 1.0 - uv.y) / uRows);
       }
       void main() {
+        vFade = aFade;
         vec3 ipos = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         mat3 m = mat3(modelMatrix * instanceMatrix);
         float sc = length(m[0]);
@@ -156,12 +158,15 @@ export function impostorMaterial(bake, uniforms) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
+      varying float vFade;
+      float fadeDither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       uniform sampler2D tAlbedo, tNormal;
       uniform vec3 uSunDir, uSunColor, uSky, uGround, uFogColor;
       uniform float uFogDensity;
       varying vec2 vUvA; varying vec2 vUvB; varying float vBlend;
       varying vec3 vRight; varying vec3 vFwd; varying float vFogDepth;
       void main() {
+        if (vFade != 0.0) { float dth = fadeDither(gl_FragCoord.xy); if (vFade > 0.0 ? dth >= vFade : dth < 1.0 + vFade) discard; }
         vec4 a = mix(texture2D(tAlbedo, vUvA), texture2D(tAlbedo, vUvB), vBlend);
         if (a.a < 0.5) discard;
         vec3 nb = mix(texture2D(tNormal, vUvA).xyz, texture2D(tNormal, vUvB).xyz, vBlend) * 2.0 - 1.0;

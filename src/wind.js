@@ -69,13 +69,37 @@ function windOrigin() {
 `;
 }
 
+// LOD cross-fade. Instanced forests give each instance an aFade value:
+//   0 = fully drawn (also what meshes without the attribute read),
+//   a > 0 = drawn where the screen-space dither < a,
+//   a < 0 = drawn where the dither >= 1 + a (the complementary pattern).
+// Two LOD levels drawn with a and -(1 - a) tile the screen exactly, so a tree
+// dissolves from one level into the next instead of popping.
+export const FADE_VERT = /* glsl */ `
+attribute float aFade;
+varying float vFade;
+`;
+export const FADE_FRAG_DECL = /* glsl */ `
+varying float vFade;
+float fadeDither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+`;
+export const FADE_FRAG = /* glsl */ `
+if (vFade != 0.0) {
+  float dth = fadeDither(gl_FragCoord.xy);
+  if (vFade > 0.0 ? dth >= vFade : dth < 1.0 + vFade) discard;
+}
+`;
+
 export function patchWind(material, { leaf = false, treeH = null } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, windUniforms);
     if (treeH) shader.uniforms.uTreeH = treeH;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_VERT)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windOrigin());
+      .replace('#include <common>', '#include <common>\n' + WIND_VERT + FADE_VERT)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windOrigin() + '\nvFade = aFade;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FADE_FRAG_DECL)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE_FRAG);
     if (leaf && shader.fragmentShader.includes('#include <lights_fragment_end>')) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTransl;')

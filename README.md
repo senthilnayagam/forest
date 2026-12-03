@@ -12,6 +12,20 @@ npm run dev        # http://localhost:5173
 npm run build      # static build in dist/
 ```
 
+## Command line: generate trees as local files
+
+The same generator runs in Node without a browser, and writes GLB (or OBJ with PNG textures) files you can drop into Blender, Unreal, Unity or any glTF viewer. It needs Node 18+ and nothing beyond `npm install`.
+
+```bash
+npm run forest -- list                                  # species keys and names
+npm run forest -- gen mango --age 40 --seed 7           # → trees/mango_7_40y.glb
+npm run forest -- gen banyan peepal --lods all --json   # one GLB per tree with LOD0–3 nodes, plus stats
+npm run forest -- gen coconut --count 5 --format obj    # five coconuts, OBJ + MTL + PNG
+npm run forest -- gen --all --age 30 --out exports/     # every species (about a minute)
+```
+
+Or link it once with `npm link` and call `forest gen …` directly. Options: `--age`, `--seed`, `--count`, `--season spring|summer|autumn|winter`, `--lods 0|1|2|3|all`, `--tris <n>` (cap the full-detail mesh), `--format glb|obj`, `--tex <px>`, `--no-leaves`, `--no-fruit`, `--out <dir>`, `--json`. Bark and leaves are the same procedural textures as the web app; a small built-in software canvas (`cli/canvas2d.mjs`) draws the leaf atlases, so there are no native dependencies.
+
 URL options: `?species=maple&age=80&seed=42&season=autumn&grass=0&mode=Jungle&hours=17.5&weather=storm&wind=gale&cycle=1`
 
 ## Indian trees
