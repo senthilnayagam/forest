@@ -986,9 +986,13 @@ async function runSaver() {
   let d0 = num(cfg.dayStart, 6.5, 0, 23), d1 = num(cfg.dayEnd, 18.5, 1, 24);
   if (d1 - d0 < 1.5) { d0 = 6.5; d1 = 18.5; }
   const fade = document.createElement('div');
-  fade.style.cssText = 'position:fixed;inset:0;background:#000;opacity:1;transition:opacity 2.5s;pointer-events:none;z-index:50';
+  fade.style.cssText = 'position:fixed;inset:0;background:#000;opacity:1;transition:opacity 2.5s;pointer-events:none;z-index:50;display:flex;align-items:center;justify-content:center;color:#9aa894;font:15px ui-sans-serif,system-ui,sans-serif;letter-spacing:0.04em';
   document.body.appendChild(fade);
   document.body.style.cursor = 'none';
+  // loading status on the black screen, and to the macOS saver's log
+  const say = (msg, level = 'status') => { fade.textContent = msg; window.__forestPost?.(level, msg); };
+  const progress = setInterval(() => { const m = jungleProgress || fieldsProgress; if (m && fade.style.opacity !== '0') say('Forest · ' + m); }, 500);
+  let first = true;
   saverFps.value = num(cfg.fps, 30, 10, 60);
   if (params.get('preview') === '1') saverFps.value = 15;
   state.cycleSpeed = num(cfg.cycleSpeed, 0.6, 0, 10);
@@ -997,6 +1001,7 @@ async function runSaver() {
   for (;;) {
     const [kind, key] = scenes[i % scenes.length].split(':');
     fade.style.opacity = '1';
+    say('Forest · ' + (kind === 'farm' ? FARMS[key].label : kind === 'garden' ? 'Plants garden' : key + ' forest'));
     await new Promise((r) => setTimeout(r, 2600));
     // light: a random daytime hour; weather: mostly fair, sometimes rain
     if (state.hours < d0 || state.hours > d1 - 0.5) state.hours = d0 + Math.random() * (d1 - d0 - 1);
@@ -1021,7 +1026,9 @@ async function runSaver() {
       }
     } catch (e) { console.error('saver scene failed', scenes[i % scenes.length], e); }
     await new Promise((r) => setTimeout(r, 1200));
+    fade.textContent = '';
     fade.style.opacity = '0';
+    if (first) { first = false; window.__forestPost?.('ready', 'first scene up'); }
     // keep the sun inside the daytime window
     const end = performance.now() + minutes * 60000;
     while (performance.now() < end) {

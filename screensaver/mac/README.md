@@ -32,3 +32,12 @@ The same mode runs in any browser: open the app with `?saver=1` (press F11 / ⌃
 
 - The build is ad-hoc signed, not notarised. A copy you build yourself installs normally; a copy downloaded from elsewhere needs **System Settings → Privacy & Security → Open Anyway** the first time.
 - Third-party screensavers run inside Apple's `legacyScreenSaver` host, which has had problems with web views since macOS 14 (Sonoma): content that stays black, the host not quitting after you wake the Mac, and reports that WebKit content vanishes after a few seconds on macOS 26.4. The saver quits its host when the system announces the screensaver is stopping to work around the second one; the others are Apple's to fix. If it shows black on your macOS version, run the same playlist in a browser with `?saver=1` instead.
+
+## If it shows a black screen
+
+The first scene takes a while to grow (a forest can take 10–40 s), and the black screen shows what it's doing: "Forest · growing Kapok (3/14)…". The bottom-left corner shows what the screensaver itself sees until the first scene is up, and any errors after that.
+
+- **No text at all, even after a minute:** the web view isn't running. Open Console.app, start the screensaver, and search for `ForestSaver`.
+- **Text in the corner:** that's the cause (a load error, "WebGL2 NOT available", a script error). Copy it.
+- **Live debugging:** in Safari turn on Settings ▸ Advanced ▸ "Show features for web developers", start the screensaver preview, then Safari ▸ Develop ▸ (this Mac) ▸ the Forest page gives a full Web Inspector with console and network.
+
