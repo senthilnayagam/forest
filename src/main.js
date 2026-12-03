@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import GUI from 'lil-gui';
 import { SPECIES, SPECIES_LIST, speciesDefaults } from './species.js';
-import { seasonsForAge } from './growth.js';
+import { growTree, seasonsForAge } from './growth.js';
+import growthWorkerURL from './growth.worker.js?worker&url';
 import { meshTree, detailFromQuality, qualityForTarget } from './mesher.js';
 import { barkTextures, leafAtlas, BARK_RECIPES } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
@@ -80,57 +81,76 @@ P.showLeaves = true;
 let worker = null;
 let jobId = 0;
 const pending = new Map();
-const growHere = (p, age, seed) => import('./growth.js').then((m) => {
+async function growHere(p, age, seed) {
   const t0 = performance.now();
-  const sk = m.growTree(p, age, seed);
+  const sk = growTree(p, age, seed);
   sk.ms = performance.now() - t0; // same timing field the worker adds
   return sk;
-});
+}
 let workerAnswered = false, watchdog = 0;
+let workerObjectURL;
+function releaseWorkerURL() {
+  if (!workerObjectURL) return;
+  URL.revokeObjectURL(workerObjectURL);
+  workerObjectURL = undefined;
+}
 function dropWorker(why) {
   if (!worker) return;
   console.warn('growth worker unavailable (' + why + '); growing on the main thread');
   try { worker.terminate(); } catch { /* already gone */ }
   worker = null;
   clearTimeout(watchdog);
-  for (const [id, job] of pending) { pending.delete(id); growHere(job.p, job.age, job.seed).then(job.res); }
+  releaseWorkerURL();
+  for (const job of pending.values()) growHere(job.p, job.age, job.seed).then(job.resolve, job.reject);
+  pending.clear();
 }
-// Pages served from a custom scheme (the macOS screensaver's forest://) can
-// create a worker whose script never arrives and which never reports an
-// error. There the worker script is fetched like any other file and started
-// from a blob: URL, which works everywhere; the watchdog below still covers
-// a worker that never answers.
-const workerURL = new URL('./growth.worker.js', import.meta.url);
+// Vite bundles the worker and its imports into one script. WebKit's custom
+// scheme may not load a worker directly, so start it from those bytes instead.
 async function startWorker() {
-  let src = workerURL;
-  if (location.protocol !== 'http:' && location.protocol !== 'https:') {
-    const code = await (await fetch(workerURL)).text();
-    src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  const src = new URL(growthWorkerURL, import.meta.url);
+  if (location.protocol === 'forest:') {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 8000);
+    try {
+      const response = await fetch(src, { signal: timeout.signal });
+      if (!response.ok) throw new Error(`Worker script returned HTTP ${response.status}`);
+      const code = await response.text();
+      workerObjectURL = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  return new Worker(src, { type: 'module' });
+  return new Worker(workerObjectURL ?? src, { type: 'module' });
 }
 const workerReady = startWorker().then((w) => {
-  try {
-    worker = w;
-    worker.onmessage = (e) => {
-      workerAnswered = true;
-      clearTimeout(watchdog);
-      const { id, sk } = e.data;
-      const job = pending.get(id);
-      pending.delete(id);
-      job?.res(sk);
-    };
-    worker.onerror = () => dropWorker('error');
-  } catch { worker = null; }
-}).catch((e) => { console.warn('growth worker could not start; growing on the main thread', e); worker = null; });
+  worker = w;
+  worker.onmessage = (e) => {
+    workerAnswered = true;
+    clearTimeout(watchdog);
+    releaseWorkerURL();
+    const { id, sk } = e.data;
+    const job = pending.get(id);
+    pending.delete(id);
+    job?.resolve(sk);
+  };
+  worker.onerror = () => dropWorker('error');
+}).catch((e) => {
+  releaseWorkerURL();
+  console.warn('growth worker could not start; growing on the main thread', e);
+});
 async function grow(p, age, seed) {
   p = JSON.parse(JSON.stringify(p));
   await workerReady;
   if (!worker) return growHere(p, age, seed);
-  return new Promise((res) => {
+  return new Promise((resolve, reject) => {
     const id = ++jobId;
-    pending.set(id, { res, p, age, seed });
-    worker.postMessage({ id, p, age, seed });
+    pending.set(id, { resolve, reject, p, age, seed });
+    try {
+      worker.postMessage({ id, p, age, seed });
+    } catch (e) {
+      dropWorker(e.message);
+      return;
+    }
     // until the worker has answered once, give up on it if it stays silent
     if (!workerAnswered && !watchdog) watchdog = setTimeout(() => { if (!workerAnswered) dropWorker('no reply in 8 s'); }, 8000);
   });
@@ -1026,22 +1046,27 @@ async function runSaver() {
   state.dayCycle = true;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const fadeTo = (o, ms) => { fade.style.transition = `opacity ${ms / 1000}s`; fade.style.opacity = String(o); return sleep(ms); };
-  // Start on a farm when the playlist has one: a field is ready in about a
-  // second, while a forest takes a while to grow. Every later forest is grown
-  // in the background while the scene before it plays, so switching is instant.
+  // Show a farm briefly while the first forest grows, then play the configured
+  // order. Keep the current scene visible while the next forest is prepared.
   const farmAt = scenes.findIndex((e) => e.startsWith('farm:'));
-  let i = farmAt >= 0 ? farmAt : Math.floor(Math.random() * scenes.length);
+  let warmingUp = scenes[0].startsWith('forest:') && farmAt > 0;
+  let i = warmingUp ? farmAt : 0;
   let prepared = null; // { key, promise → Jungle | null }
   const prepareForest = (key) => {
     if (jungle.type === key && jungle.variants.length) return null; // the current forest already fits
     const j = new Jungle({ scene, renderer, baker, env, grow });
     const promise = j.buildVariants(null, key)
       .then(() => { j.place({ radius: state.jungleRadius, density: state.jungleDensity }); return j; })
-      .catch((e) => { console.error('saver: preparing forest failed', key, e); return null; });
+      .catch((e) => {
+        j.dispose();
+        console.error('saver: preparing forest failed', key, e);
+        return null;
+      });
     return { key, promise };
   };
   for (;;) {
-    const [kind, key] = scenes[i % scenes.length].split(':');
+    const [kind, key] = scenes[i].split(':');
+    const nextForest = kind === 'forest' && prepared?.key === key ? await prepared.promise : null;
     if (!first) await fadeTo(1, 1200);
     say('Forest · ' + (kind === 'farm' ? FARMS[key].label : kind === 'garden' ? 'Plants garden' : key + ' forest'));
     // light: a random daytime hour; weather: mostly fair, sometimes rain
@@ -1060,35 +1085,36 @@ async function runSaver() {
         await setMode('Garden');
       } else {
         state.forestType = key;
-        if (prepared?.key === key) {
-          say('Forest · ' + key + ' forest · almost ready…');
-          const j = await prepared.promise;
-          if (j && j !== jungle) {
-            const old = jungle;
-            jungle = j;
-            old.disposeVariants();
-            scene.remove(old.group);
-          }
+        if (nextForest) {
+          const old = jungle;
+          jungle = nextForest;
+          old.dispose();
         }
         prepared = null;
         await setMode('Jungle'); // grows the forest here only if nothing was prepared
         env.ground.material.color.set(GROUND_TINT[state.forestType] ?? 0x8a7a5a);
         cameraView('Canopy flyover');
       }
-    } catch (e) { console.error('saver scene failed', scenes[i % scenes.length], e); }
+    } catch (e) { console.error('saver scene failed', scenes[i], e); }
     fade.textContent = '';
     await fadeTo(0, first ? 700 : 1500);
     if (first) { first = false; window.__forestPost?.('ready', 'first scene up'); }
     // grow the next forest while this scene plays
-    const [nk, nkey] = scenes[(i + 1) % scenes.length].split(':');
+    const next = warmingUp ? 0 : (i + 1) % scenes.length;
+    const [nk, nkey] = scenes[next].split(':');
     if (nk === 'forest' && !prepared) prepared = prepareForest(nkey);
+    if (warmingUp) {
+      warmingUp = false;
+      i = next;
+      continue; // switch as soon as the first forest is ready
+    }
     // keep the sun inside the daytime window
     const end = performance.now() + minutes * 60000;
     while (performance.now() < end) {
       await sleep(1000);
       if (state.hours > d1) { state.hours = d0; applyConditions(); }
     }
-    i++;
+    i = next;
   }
 }
 if (SAVER) runSaver();

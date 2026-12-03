@@ -35,7 +35,7 @@ The same mode runs in any browser: open the app with `?saver=1` (press F11 / ⌃
 
 ## Start-up
 
-The screensaver opens on the first farm in the playlist, because a field is ready in about a second. While each scene plays, the next forest is grown in the background, so later switches are a short fade. If the playlist has no farms, the first forest still has to grow (10–40 s) before it appears.
+By default, the screensaver shows a wheat field while it prepares the rainforest. It switches to the rainforest as soon as it is ready, then follows the playlist order. The current scene stays visible while the next forest loads. For a forest-only playlist, the screensaver shows loading progress until the first forest is ready.
 
 ## If it shows a black screen
 

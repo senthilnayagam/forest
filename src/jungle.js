@@ -157,13 +157,19 @@ export class Jungle {
     this.disposeVariants();
     this.type = type;
     const list = FOREST_TYPES[type] || JUNGLE_VARIANTS;
-    let i = 0;
-    for (const def of list) {
-      onProgress?.(i++, list.length, def.label);
-      await new Promise((r) => setTimeout(r, 0));
-      this.variants.push(await this.buildVariant(def));
+    try {
+      let i = 0;
+      for (const def of list) {
+        onProgress?.(i++, list.length, def.label);
+        await new Promise((r) => setTimeout(r, 0));
+        this.variants.push(await this.buildVariant(def));
+      }
+    } catch (error) {
+      this.disposeVariants();
+      throw error;
+    } finally {
+      this.building = false;
     }
-    this.building = false;
     onProgress?.(list.length, list.length, 'done');
   }
 
@@ -190,32 +196,47 @@ export class Jungle {
     // yield between pieces of work so a forest can be prepared in the
     // background (screensaver) without long stalls of the running scene
     const breathe = () => new Promise((r) => setTimeout(r, 0));
-    for (const t of targets) {
-      const { q } = qualityForTarget(sk, p, t, opts);
-      lods.push({ ...meshTree(sk, p, detailFromQuality(q), opts), q });
-      await breathe();
+    const variant = { def, p, sk, H, extent: sk.extent, lods, impostor: null, mats, isFern };
+    try {
+      for (const t of targets) {
+        const { q } = qualityForTarget(sk, p, t, opts);
+        lods.push({ ...meshTree(sk, p, detailFromQuality(q), opts), q });
+        await breathe();
+      }
+      if (!isFern) {
+        const g = new THREE.Group();
+        const l = lods[1];
+        g.add(new THREE.Mesh(l.branches, mats.bark), new THREE.Mesh(l.leaves, mats.leaf));
+        if (l.fruit?.attributes.position) g.add(new THREE.Mesh(l.fruit, mats.fruit));
+        const w = windUniforms.uWind.value;
+        windUniforms.uWind.value = 0;
+        try {
+          variant.impostor = this.baker.bake(g, { frames: 12, cols: 4, res: 256, height: H * 1.04, radius: Math.max(sk.extent, 0.5) * 1.08 + 0.5 });
+        } finally {
+          windUniforms.uWind.value = w;
+        }
+      }
+    } catch (error) {
+      this.disposeVariant(variant);
+      throw error;
     }
-    let impostor = null;
-    if (!isFern) {
-      const g = new THREE.Group();
-      const l = lods[1];
-      g.add(new THREE.Mesh(l.branches, mats.bark), new THREE.Mesh(l.leaves, mats.leaf));
-      if (l.fruit?.attributes.position) g.add(new THREE.Mesh(l.fruit, mats.fruit));
-      const w = windUniforms.uWind.value;
-      windUniforms.uWind.value = 0;
-      impostor = this.baker.bake(g, { frames: 12, cols: 4, res: 256, height: H * 1.04, radius: Math.max(sk.extent, 0.5) * 1.08 + 0.5 });
-      windUniforms.uWind.value = w;
-    }
-    return { def, p, sk, H, extent: sk.extent, lods, impostor, mats, isFern };
+    return variant;
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    this.disposeVariants();
+  }
+
+  disposeVariant(v) {
+    for (const l of v.lods) { l.branches.dispose(); l.leaves.dispose(); l.fruit?.dispose(); }
+    if (v.impostor) { v.impostor.albedo.dispose(); v.impostor.normal.dispose(); }
+    for (const m of Object.values(v.mats)) m.dispose();
   }
 
   disposeVariants() {
     this.clearInstances();
-    for (const v of this.variants) {
-      for (const l of v.lods) { l.branches.dispose(); l.leaves.dispose(); l.fruit?.dispose(); }
-      if (v.impostor) { v.impostor.albedo.dispose(); v.impostor.normal.dispose(); }
-      for (const m of Object.values(v.mats)) m.dispose();
-    }
+    for (const v of this.variants) this.disposeVariant(v);
     this.variants = [];
   }
 

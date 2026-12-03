@@ -109,6 +109,32 @@ static NSString *const kBridgeJS =
   self.handler = [ForestSchemeHandler new];
   self.handler.root = [[NSBundle bundleForClass:[self class]].resourceURL URLByAppendingPathComponent:@"web" isDirectory:YES];
 
+  // status line, bottom left
+  self.status = [NSTextField wrappingLabelWithString:@"Forest: starting…"];
+  self.status.font = [NSFont monospacedSystemFontOfSize:isPreview ? 7 : 12 weight:NSFontWeightRegular];
+  self.status.textColor = [NSColor colorWithWhite:0.85 alpha:1];
+  self.status.drawsBackground = YES;
+  self.status.backgroundColor = [NSColor colorWithWhite:0 alpha:0.55];
+  self.status.frame = NSMakeRect(12, 12, MAX(200, frame.size.width * 0.6), isPreview ? 40 : 120);
+  self.status.autoresizingMask = NSViewMaxYMargin | NSViewMaxXMargin;
+  [self addSubview:self.status];
+
+  NSString *query = isPreview ? @"saver=1&preview=1" : @"saver=1";
+  self.startURL = [NSURL URLWithString:[NSString stringWithFormat:@"%@://app/index.html?%@", kScheme, query]];
+  [self openWebView];
+
+  // Since macOS 14 the legacy screensaver host often keeps running after
+  // dismissal. Honor its stop notification as well as stopAnimation.
+  if (!isPreview) {
+    [[NSDistributedNotificationCenter defaultCenter] addObserver:self selector:@selector(screensaverWillStop:)
+                                                            name:@"com.apple.screensaver.willstop" object:nil];
+  }
+  return self;
+}
+
+- (void)openWebView {
+  self.ready = NO;
+  [self.lines removeAllObjects];
   WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
   [cfg setURLSchemeHandler:self.handler forURLScheme:kScheme];
   cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
@@ -122,31 +148,26 @@ static NSString *const kBridgeJS =
   self.web.navigationDelegate = self;
   [self.web setValue:@NO forKey:@"drawsBackground"]; // black, not white, while loading
   if (@available(macOS 13.3, *)) self.web.inspectable = YES; // Safari ▸ Develop ▸ <this Mac> ▸ Forest
-  [self addSubview:self.web];
-
-  // status line, bottom left
-  self.status = [NSTextField wrappingLabelWithString:@"Forest: starting…"];
-  self.status.font = [NSFont monospacedSystemFontOfSize:isPreview ? 7 : 12 weight:NSFontWeightRegular];
-  self.status.textColor = [NSColor colorWithWhite:0.85 alpha:1];
-  self.status.drawsBackground = YES;
-  self.status.backgroundColor = [NSColor colorWithWhite:0 alpha:0.55];
-  self.status.frame = NSMakeRect(12, 12, MAX(200, frame.size.width * 0.6), isPreview ? 40 : 120);
-  self.status.autoresizingMask = NSViewMaxYMargin | NSViewMaxXMargin;
-  [self addSubview:self.status];
-
-  NSString *query = isPreview ? @"saver=1&preview=1" : @"saver=1";
-  self.startURL = [NSURL URLWithString:[NSString stringWithFormat:@"%@://app/index.html?%@", kScheme, query]];
+  [self addSubview:self.web positioned:NSWindowBelow relativeTo:self.status];
   [self note:@"status" text:[NSString stringWithFormat:@"loading %@ from %@", self.startURL.absoluteString, self.handler.root.path]];
   [self.web loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+}
 
-  // Since macOS 14 the legacy screensaver host often keeps running (and
-  // rendering) after the screensaver is dismissed. Quit when the system says
-  // the screensaver is stopping, so the GPU isn't left busy in the background.
-  if (!isPreview) {
-    [[NSDistributedNotificationCenter defaultCenter] addObserver:self selector:@selector(screensaverWillStop:)
-                                                            name:@"com.apple.screensaver.willstop" object:nil];
-  }
-  return self;
+- (void)startAnimation {
+  [super startAnimation];
+  if (!self.web) [self openWebView];
+}
+
+- (void)stopAnimation {
+  [super stopAnimation];
+  // Releasing the page stops its render loop, workers, and playlist timers.
+  WKWebView *web = self.web;
+  self.web = nil;
+  web.navigationDelegate = nil;
+  [web.configuration.userContentController removeScriptMessageHandlerForName:@"forest"];
+  [web stopLoading];
+  [web removeFromSuperview];
+  self.status.hidden = YES;
 }
 
 - (void)note:(NSString *)level text:(NSString *)text {
@@ -160,6 +181,7 @@ static NSString *const kBridgeJS =
 }
 
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
+  if (c != self.web.configuration.userContentController) return;
   NSDictionary *d = [m.body isKindOfClass:NSDictionary.class] ? m.body : @{};
   [self note:d[@"level"] ?: @"status" text:[d[@"msg"] description] ?: @""];
 }
@@ -168,6 +190,8 @@ static NSString *const kBridgeJS =
 - (void)webView:(WKWebView *)w didFailNavigation:(WKNavigation *)n withError:(NSError *)e { [self note:@"error" text:[@"page failed: " stringByAppendingString:e.localizedDescription]]; }
 - (void)webView:(WKWebView *)w didFinishNavigation:(WKNavigation *)n { [self note:@"status" text:@"page loaded, starting scene"]; }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)w {
+  if (w != self.web) return;
+  self.ready = NO;
   [self note:@"error" text:@"web content process ended (out of memory?) — reloading"];
   [w loadRequest:[NSURLRequest requestWithURL:self.startURL]];
 }
