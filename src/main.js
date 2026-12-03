@@ -97,10 +97,21 @@ function dropWorker(why) {
 }
 // Pages served from a custom scheme (the macOS screensaver's forest://) can
 // create a worker whose script never arrives and which never reports an
-// error, so growth would wait forever: don't use a worker there.
-if (location.protocol === 'http:' || location.protocol === 'https:') {
+// error. There the worker script is fetched like any other file and started
+// from a blob: URL, which works everywhere; the watchdog below still covers
+// a worker that never answers.
+const workerURL = new URL('./growth.worker.js', import.meta.url);
+async function startWorker() {
+  let src = workerURL;
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+    const code = await (await fetch(workerURL)).text();
+    src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  }
+  return new Worker(src, { type: 'module' });
+}
+const workerReady = startWorker().then((w) => {
   try {
-    worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
+    worker = w;
     worker.onmessage = (e) => {
       workerAnswered = true;
       clearTimeout(watchdog);
@@ -111,9 +122,10 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
     };
     worker.onerror = () => dropWorker('error');
   } catch { worker = null; }
-}
-function grow(p, age, seed) {
+}).catch((e) => { console.warn('growth worker could not start; growing on the main thread', e); worker = null; });
+async function grow(p, age, seed) {
   p = JSON.parse(JSON.stringify(p));
+  await workerReady;
   if (!worker) return growHere(p, age, seed);
   return new Promise((res) => {
     const id = ++jobId;
@@ -150,7 +162,7 @@ function applyConditions() {
 }
 
 // ── jungle ───────────────────────────────────────────────────
-const jungle = new Jungle({ scene, renderer, baker, env, grow });
+let jungle = new Jungle({ scene, renderer, baker, env, grow }); // `let`: the screensaver swaps in a forest it prepared in the background
 let jungleProgress = '';
 // plants garden and farms
 let fieldsProgress = '';
@@ -876,7 +888,7 @@ applyConditions();
 if (params.get('wind')) setWindPreset(params.get('wind')); else applyWind();
 env.setGrass(state.grass);
 rebuildGUI();
-regenerate({ frame: true }).then(() => { if (state.mode !== 'Tree') setMode(state.mode).then(() => demo?.refresh()); });
+if (!SAVER) regenerate({ frame: true }).then(() => { if (state.mode !== 'Tree') setMode(state.mode).then(() => demo?.refresh()); });
 loop();
 
 // demo control bar (scenes, time of day, sky, wind)
@@ -1012,12 +1024,26 @@ async function runSaver() {
   if (params.get('preview') === '1') saverFps.value = 15;
   state.cycleSpeed = num(cfg.cycleSpeed, 0.6, 0, 10);
   state.dayCycle = true;
-  let i = Math.floor(Math.random() * scenes.length);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fadeTo = (o, ms) => { fade.style.transition = `opacity ${ms / 1000}s`; fade.style.opacity = String(o); return sleep(ms); };
+  // Start on a farm when the playlist has one: a field is ready in about a
+  // second, while a forest takes a while to grow. Every later forest is grown
+  // in the background while the scene before it plays, so switching is instant.
+  const farmAt = scenes.findIndex((e) => e.startsWith('farm:'));
+  let i = farmAt >= 0 ? farmAt : Math.floor(Math.random() * scenes.length);
+  let prepared = null; // { key, promise → Jungle | null }
+  const prepareForest = (key) => {
+    if (jungle.type === key && jungle.variants.length) return null; // the current forest already fits
+    const j = new Jungle({ scene, renderer, baker, env, grow });
+    const promise = j.buildVariants(null, key)
+      .then(() => { j.place({ radius: state.jungleRadius, density: state.jungleDensity }); return j; })
+      .catch((e) => { console.error('saver: preparing forest failed', key, e); return null; });
+    return { key, promise };
+  };
   for (;;) {
     const [kind, key] = scenes[i % scenes.length].split(':');
-    fade.style.opacity = '1';
+    if (!first) await fadeTo(1, 1200);
     say('Forest · ' + (kind === 'farm' ? FARMS[key].label : kind === 'garden' ? 'Plants garden' : key + ' forest'));
-    await new Promise((r) => setTimeout(r, 2600));
     // light: a random daytime hour; weather: mostly fair, sometimes rain
     if (state.hours < d0 || state.hours > d1 - 0.5) state.hours = d0 + Math.random() * (d1 - d0 - 1);
     const wr = Math.random();
@@ -1033,21 +1059,33 @@ async function runSaver() {
       } else if (kind === 'garden') {
         await setMode('Garden');
       } else {
-        if (key) state.forestType = key;
-        if (state.mode !== 'Jungle') await setMode('Jungle'); // rebuilds if the cached trees are another type
-        else if (jungle.type !== state.forestType) { jungle.disposeVariants(); await buildJungle(); }
+        state.forestType = key;
+        if (prepared?.key === key) {
+          say('Forest · ' + key + ' forest · almost ready…');
+          const j = await prepared.promise;
+          if (j && j !== jungle) {
+            const old = jungle;
+            jungle = j;
+            old.disposeVariants();
+            scene.remove(old.group);
+          }
+        }
+        prepared = null;
+        await setMode('Jungle'); // grows the forest here only if nothing was prepared
         env.ground.material.color.set(GROUND_TINT[state.forestType] ?? 0x8a7a5a);
         cameraView('Canopy flyover');
       }
     } catch (e) { console.error('saver scene failed', scenes[i % scenes.length], e); }
-    await new Promise((r) => setTimeout(r, 1200));
     fade.textContent = '';
-    fade.style.opacity = '0';
+    await fadeTo(0, first ? 700 : 1500);
     if (first) { first = false; window.__forestPost?.('ready', 'first scene up'); }
+    // grow the next forest while this scene plays
+    const [nk, nkey] = scenes[(i + 1) % scenes.length].split(':');
+    if (nk === 'forest' && !prepared) prepared = prepareForest(nkey);
     // keep the sun inside the daytime window
     const end = performance.now() + minutes * 60000;
     while (performance.now() < end) {
-      await new Promise((r) => setTimeout(r, 1000));
+      await sleep(1000);
       if (state.hours > d1) { state.hours = d0; applyConditions(); }
     }
     i++;

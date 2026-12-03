@@ -187,9 +187,13 @@ export class Jungle {
     const lods = [];
     const isFern = def.layer === 'fern';
     const targets = isFern ? [1400, 400] : LOD_TARGETS;
+    // yield between pieces of work so a forest can be prepared in the
+    // background (screensaver) without long stalls of the running scene
+    const breathe = () => new Promise((r) => setTimeout(r, 0));
     for (const t of targets) {
       const { q } = qualityForTarget(sk, p, t, opts);
       lods.push({ ...meshTree(sk, p, detailFromQuality(q), opts), q });
+      await breathe();
     }
     let impostor = null;
     if (!isFern) {
