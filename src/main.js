@@ -86,19 +86,32 @@ const growHere = (p, age, seed) => import('./growth.js').then((m) => {
   sk.ms = performance.now() - t0; // same timing field the worker adds
   return sk;
 });
-try {
-  worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (e) => {
-    const { id, sk } = e.data;
-    const job = pending.get(id);
-    pending.delete(id);
-    job?.res(sk);
-  };
-  worker.onerror = () => {
-    worker = null;
-    for (const [id, job] of pending) { pending.delete(id); growHere(job.p, job.age, job.seed).then(job.res); }
-  };
-} catch { worker = null; }
+let workerAnswered = false, watchdog = 0;
+function dropWorker(why) {
+  if (!worker) return;
+  console.warn('growth worker unavailable (' + why + '); growing on the main thread');
+  try { worker.terminate(); } catch { /* already gone */ }
+  worker = null;
+  clearTimeout(watchdog);
+  for (const [id, job] of pending) { pending.delete(id); growHere(job.p, job.age, job.seed).then(job.res); }
+}
+// Pages served from a custom scheme (the macOS screensaver's forest://) can
+// create a worker whose script never arrives and which never reports an
+// error, so growth would wait forever: don't use a worker there.
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  try {
+    worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => {
+      workerAnswered = true;
+      clearTimeout(watchdog);
+      const { id, sk } = e.data;
+      const job = pending.get(id);
+      pending.delete(id);
+      job?.res(sk);
+    };
+    worker.onerror = () => dropWorker('error');
+  } catch { worker = null; }
+}
 function grow(p, age, seed) {
   p = JSON.parse(JSON.stringify(p));
   if (!worker) return growHere(p, age, seed);
@@ -106,6 +119,8 @@ function grow(p, age, seed) {
     const id = ++jobId;
     pending.set(id, { res, p, age, seed });
     worker.postMessage({ id, p, age, seed });
+    // until the worker has answered once, give up on it if it stays silent
+    if (!workerAnswered && !watchdog) watchdog = setTimeout(() => { if (!workerAnswered) dropWorker('no reply in 8 s'); }, 8000);
   });
 }
 
