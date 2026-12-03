@@ -80,7 +80,12 @@ P.showLeaves = true;
 let worker = null;
 let jobId = 0;
 const pending = new Map();
-const growHere = (p, age, seed) => import('./growth.js').then((m) => m.growTree(p, age, seed));
+const growHere = (p, age, seed) => import('./growth.js').then((m) => {
+  const t0 = performance.now();
+  const sk = m.growTree(p, age, seed);
+  sk.ms = performance.now() - t0; // same timing field the worker adds
+  return sk;
+});
 try {
   worker = new Worker(new URL('./growth.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => {
@@ -243,7 +248,11 @@ async function setMode(mode) {
     buildSkirt();
     cameraView(mode === 'Farm' ? 'Over the crop' : 'Garden tour');
   } else if (isJ) {
-    if (!jungle.variants.length) await buildJungle();
+    // reuse the cached trees only if they belong to the requested forest type
+    if (!jungle.variants.length || jungle.type !== state.forestType) {
+      if (jungle.variants.length) jungle.disposeVariants();
+      await buildJungle();
+    }
     cameraView(params.get('view') || 'Canopy flyover');
   } else if (mode === 'Forest') {
     camera.position.set(60, 18, 90); controls.target.set(0, 6, 0);
@@ -536,7 +545,7 @@ function updateStats() {
     <div>${fmt(sk.count)} internodes · ${fmt(l[0]?.leafCount || 0)} leaf cards · ${sk.seasons} growth seasons</div>
     <div>${lodLine}</div>
     ${forestLine}
-    <div class="dim">grow ${sk.ms.toFixed(0)} ms · mesh ${(asset.meshMs || 0).toFixed(0)} ms · ${fps.toFixed(0)} fps</div>`;
+    <div class="dim">grow ${(sk.ms ?? 0).toFixed(0)} ms · mesh ${(asset.meshMs || 0).toFixed(0)} ms · ${fps.toFixed(0)} fps</div>`;
 }
 
 // ── export ───────────────────────────────────────────────────
@@ -954,18 +963,35 @@ window.__tree = { fields, get fieldsProgress() { return fieldsProgress; },
 // Reads saver.json next to index.html if present:
 //   { "scenes": ["forest:rainforest", "farm:wheat", …], "minutes": 3, "fps": 30,
 //     "dayStart": 6.5, "dayEnd": 18.5, "cycleSpeed": 0.6, "rain": 0.12 }
+const DEFAULT_PLAYLIST = ['forest:rainforest', 'farm:wheat', 'forest:indian', 'farm:mustard', 'forest:coastal', 'farm:rice', 'forest:himalayan', 'farm:sunflower', 'farm:sugarcane'];
+const FOREST_KEYS = ['rainforest', 'indian', 'himalayan', 'coastal', 'arid'];
+// keep only entries we can play; anything else is dropped with a warning
+function validPlaylist(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((e) => {
+    const [kind, key] = typeof e === 'string' ? e.split(':') : [];
+    const ok = (kind === 'forest' && FOREST_KEYS.includes(key)) || (kind === 'farm' && !!FARMS[key]) || (kind === 'garden' && !key);
+    if (!ok) console.warn('saver.json: skipping unknown scene', e);
+    return ok;
+  });
+}
+const num = (v, d, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 async function runSaver() {
+  let cfg = {};
+  try { const r = await fetch('saver.json', { cache: 'no-store' }); if (r.ok) cfg = await r.json(); } catch (e) { console.warn('saver.json unreadable, using defaults', e); }
+  if (!cfg || typeof cfg !== 'object') cfg = {};
+  let scenes = validPlaylist(cfg.scenes);
+  if (!scenes.length) scenes = DEFAULT_PLAYLIST; // empty or invalid playlist: play the defaults rather than a black screen
+  const minutes = num(cfg.minutes, 3, 0.1, 240);
+  let d0 = num(cfg.dayStart, 6.5, 0, 23), d1 = num(cfg.dayEnd, 18.5, 1, 24);
+  if (d1 - d0 < 1.5) { d0 = 6.5; d1 = 18.5; }
   const fade = document.createElement('div');
   fade.style.cssText = 'position:fixed;inset:0;background:#000;opacity:1;transition:opacity 2.5s;pointer-events:none;z-index:50';
   document.body.appendChild(fade);
   document.body.style.cursor = 'none';
-  let cfg = {};
-  try { const r = await fetch('saver.json', { cache: 'no-store' }); if (r.ok) cfg = await r.json(); } catch { /* defaults */ }
-  const scenes = cfg.scenes || ['forest:rainforest', 'farm:wheat', 'forest:indian', 'farm:mustard', 'forest:coastal', 'farm:rice', 'forest:himalayan', 'farm:sunflower', 'farm:sugarcane'];
-  const minutes = cfg.minutes ?? 3, d0 = cfg.dayStart ?? 6.5, d1 = cfg.dayEnd ?? 18.5;
-  saverFps.value = cfg.fps ?? 30;
+  saverFps.value = num(cfg.fps, 30, 10, 60);
   if (params.get('preview') === '1') saverFps.value = 15;
-  state.cycleSpeed = cfg.cycleSpeed ?? 0.6;
+  state.cycleSpeed = num(cfg.cycleSpeed, 0.6, 0, 10);
   state.dayCycle = true;
   let i = Math.floor(Math.random() * scenes.length);
   for (;;) {
@@ -975,7 +1001,7 @@ async function runSaver() {
     // light: a random daytime hour; weather: mostly fair, sometimes rain
     if (state.hours < d0 || state.hours > d1 - 0.5) state.hours = d0 + Math.random() * (d1 - d0 - 1);
     const wr = Math.random();
-    state.weather = wr < (cfg.rain ?? 0.12) ? 'rain' : wr < 0.3 ? 'overcast' : wr < 0.5 ? 'hazy' : 'clear';
+    state.weather = wr < num(cfg.rain, 0.12, 0, 1) ? 'rain' : wr < 0.3 ? 'overcast' : wr < 0.5 ? 'hazy' : 'clear';
     applyConditions();
     setWindPreset(WEATHER_WIND[state.weather] || (Math.random() < 0.5 ? 'breeze' : 'windy'));
     try {
@@ -987,10 +1013,9 @@ async function runSaver() {
       } else if (kind === 'garden') {
         await setMode('Garden');
       } else {
-        const changed = key && key !== state.forestType;
         if (key) state.forestType = key;
-        if (state.mode !== 'Jungle') await setMode('Jungle');
-        else if (changed) { jungle.disposeVariants(); await buildJungle(); }
+        if (state.mode !== 'Jungle') await setMode('Jungle'); // rebuilds if the cached trees are another type
+        else if (jungle.type !== state.forestType) { jungle.disposeVariants(); await buildJungle(); }
         env.ground.material.color.set(GROUND_TINT[state.forestType] ?? 0x8a7a5a);
         cameraView('Canopy flyover');
       }

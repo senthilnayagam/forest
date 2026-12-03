@@ -15,11 +15,11 @@ Then open **System Settings → Screen Saver**, scroll to **Other**, and choose 
 
 ## What it plays
 
-`saver.json` (copied into the bundle at `Contents/Resources/web/saver.json`) sets the playlist. Edit it here and rebuild, or edit the installed copy directly:
+`screensaver/mac/saver.json` sets the playlist. Edit that file and rebuild (`npm run saver:mac:install`). Don't edit the copy inside the installed bundle: any change there breaks the bundle's code signature, and macOS may refuse to load it.
 
 | key | default | meaning |
 |---|---|---|
-| `scenes` | 4 forests + 5 farms | `forest:<rainforest\|indian\|himalayan\|coastal\|arid>`, `farm:<wheat\|rice\|sugarcane\|maize\|bajra\|mustard\|cotton\|sunflower\|chilli>`, `garden` |
+| `scenes` | 4 forests + 5 farms; unknown entries are skipped, and an empty list plays the defaults | `forest:<rainforest\|indian\|himalayan\|coastal\|arid>`, `farm:<wheat\|rice\|sugarcane\|maize\|bajra\|mustard\|cotton\|sunflower\|chilli>`, `garden` |
 | `minutes` | 3 | time on each scene |
 | `fps` | 30 | frame cap (keeps fans quiet) |
 | `dayStart`, `dayEnd` | 6.5, 18.5 | the sun cycles only through these hours |
