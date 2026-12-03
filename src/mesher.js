@@ -479,13 +479,16 @@ function buildFronds(sk, p, detail, ctx, out) {
   const nF = Math.max(3, Math.round(nAll * Math.max(0.35, detail.leafKeep)));
   const S = detail.quality > 0.5 ? 9 : detail.quality > 0.2 ? 5 : 3;
   const isFern = lf.shape === 'fern';
+  const isBanana = lf.shape === 'banana';
+  // palm and banana leaves have a thick midrib (rachis) under the blade;
+  // modelled as a tapering 5-sided keel at full detail
+  const RIB = !isFern && detail.quality > 0.5 ? 5 : 0;
   out.count = nF;
-  out.tris = nF * S * 4;
+  out.tris = nF * S * (4 + (RIB ? (RIB - 1) * 2 : 0));
   if (ctx.countOnly) return out;
   const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
   const d = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), P = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const isBanana = lf.shape === 'banana';
   const fold = (isFern ? 12 : isBanana ? 5 : 28) * Math.PI / 180;
   for (let f = 0; f < nF; f++) {
     const a = f / nF; // 0 newest (upright) → 1 oldest (hanging)
@@ -504,6 +507,7 @@ function buildFronds(sk, p, detail, ctx, out) {
     c.multiplyScalar(isFern ? 0.75 : 0.9);
     const phase = az * 3.1;
     const base = pos.length / 3;
+    const ribRings = [];
     for (let k = 0; k <= S; k++) {
       const t = k / S;
       if (k > 0) {
@@ -530,10 +534,31 @@ function buildFronds(sk, p, detail, ctx, out) {
         col.push(c.r, c.g, c.b);
         wind.push(bend, phase, t * 0.7 * Math.abs(sgn), rng.next() * 6.28);
       }
+      if (RIB) {
+        // keel below the blade's centre line, UV pinned to the opaque rachis texel
+        const r = Lf * (isBanana ? 0.009 : 0.007) * (1 - t * 0.85);
+        const ring = [];
+        for (let j = 0; j < RIB; j++) {
+          const th = Math.PI * (0.15 + 0.7 * (j / (RIB - 1))); // lower half-round
+          const ox = Math.cos(th), oy = -Math.sin(th);
+          const n = side.clone().multiplyScalar(ox).addScaledVector(upv, oy).normalize();
+          pos.push(P.x + n.x * r, P.y + n.y * r, P.z + n.z * r);
+          nrm.push(n.x, n.y, n.z);
+          uv.push(u0 + 0.25, v0 + t * 0.5);
+          col.push(c.r * 0.85, c.g * 0.9, c.b * 0.7);
+          wind.push(bend, phase, 0, 0);
+          ring.push(pos.length / 3 - 1);
+        }
+        ribRings.push(ring);
+      }
     }
     for (let k = 0; k < S; k++) {
-      const r0 = base + k * 3, r1 = r0 + 3;
+      const r0 = base + k * (3 + RIB), r1 = r0 + 3 + RIB;
       idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1, r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+      if (RIB) for (let j = 0; j < RIB - 1; j++) {
+        const a0 = ribRings[k][j], a1 = ribRings[k][j + 1], b0 = ribRings[k + 1][j], b1 = ribRings[k + 1][j + 1];
+        idx.push(a0, b0, a1, a1, b0, b1);
+      }
     }
   }
   const g = new THREE.BufferGeometry();

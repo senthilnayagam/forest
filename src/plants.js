@@ -45,6 +45,45 @@ class GB {
       for (let j = 0; j < a.length - 1; j++) this.quad(a[j], a[j + 1], b[j + 1], b[j]);
     }
   }
+  // a leaf with real thickness: a closed lens-shaped cross-section swept
+  // along the midrib. `thick` is the blade thickness at each point, `rib`
+  // how far the midrib bulges below it, `channel` how deep the upper surface
+  // is grooved (aloe), `cup` how much the blade curls upward at its edges.
+  // Cross-section, viewed down the leaf:  edge · upper (3) · edge · lower (3)
+  thickStrip(pts, widths, side, colors, { thick, rib = null, channel = 0, cup = 0.2, flex = 1, flutter = 0 } = {}) {
+    const n = pts.length, rings = [];
+    // section shape: [x across (-1..1), y upper/lower] as fractions
+    const sec = [[-1, 0], [-0.55, 1], [0, 1], [0.55, 1], [1, 0], [0.55, -1], [0, -1], [-0.55, -1]];
+    for (let k = 0; k < n; k++) {
+      const t = k === 0 ? pts[1].clone().sub(pts[0]) : k === n - 1 ? pts[k].clone().sub(pts[k - 1]) : pts[k + 1].clone().sub(pts[k - 1]);
+      t.normalize();
+      const sd = side.clone().sub(t.clone().multiplyScalar(side.dot(t))).normalize();
+      const up = new V3().crossVectors(t, sd).normalize();
+      const hw = Math.max(widths[k] / 2, 1e-4), ht = Math.max(thick[k] / 2, 1e-4), rb = rib ? rib[k] : 0;
+      const cc = colors[k] || colors[colors.length - 1], under = cc.clone().multiplyScalar(0.82);
+      const ring = [];
+      for (const [x, y] of sec) {
+        const lift = cup * hw * x * x; // edges curl up
+        let yy = y * ht + lift;
+        if (y > 0) yy -= channel * ht * 2 * (1 - x * x); // grooved upper face
+        if (y < 0) yy -= rb * (1 - Math.min(1, Math.abs(x) * 2.2)); // midrib keel below
+        const pos = pts[k].clone().addScaledVector(sd, x * hw).addScaledVector(up, yy);
+        // normal of the lens: mostly up/down, tilting outward at the edges
+        const nrm = sd.clone().multiplyScalar(x * (y === 0 ? 1 : 0.35) * (ht / hw + 0.15)).addScaledVector(up, y === 0 ? 0 : y).normalize();
+        if (y === 0) nrm.copy(sd).multiplyScalar(Math.sign(x)).addScaledVector(up, cup * 0.5).normalize();
+        ring.push(this.vert(pos, nrm, y < 0 ? under : cc, flex, flutter));
+      }
+      rings.push(ring);
+    }
+    const m = sec.length;
+    for (let k = 0; k < n - 1; k++) for (let j = 0; j < m; j++) {
+      const j2 = (j + 1) % m;
+      this.quad(rings[k][j], rings[k + 1][j], rings[k + 1][j2], rings[k][j2]);
+    }
+    // close the base (the tip tapers to a point by its width/thickness)
+    const r0 = rings[0];
+    for (let j = 1; j < m - 1; j++) this.tri(r0[0], r0[j + 1], r0[j]);
+  }
   // round tube along a polyline
   tube(pts, radii, colors, sides = 5, { flex = 1 } = {}) {
     const n = pts.length, rings = [];
@@ -161,7 +200,17 @@ function broadLeaf(gb, rng, at, dir, len, wid, c, { droop = 0.3, petiole = 0, st
   const side = new V3(-dir.z, 0, dir.x);
   if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
   const cc = vary(c, rng, 0.1);
-  gb.strip(pts, widths, side, pts.map((_, k) => cc.clone().multiplyScalar(0.9 + 0.15 * (k / steps))), { fold: 0.25, flex, flutter: 0.6 });
+  const colors = pts.map((_, k) => cc.clone().multiplyScalar(0.9 + 0.15 * (k / steps)));
+  // leaves 15 cm and longer get a real blade thickness and a raised midrib
+  // underneath (edge-on they show an edge instead of vanishing); small
+  // leaves stay single surfaces, where thickness can't be seen
+  if (len >= 0.15) {
+    const thick = pts.map((_, k) => Math.max(0.0006, 0.003 * (1 - (k / steps) * 0.7)));
+    const rib = pts.map((_, k) => Math.max(0, wid * 0.05 * (1 - k / steps)));
+    gb.thickStrip(pts, widths, side, colors, { thick, rib, cup: 0.18, flex, flutter: 0.5 });
+  } else {
+    gb.strip(pts, widths, side, colors, { fold: 0.25, flex, flutter: 0.6 });
+  }
 }
 
 // ── species ─────────────────────────────────────────────────
@@ -262,13 +311,20 @@ export const PLANTS = {
     return gb;
   } },
   aloe: { cat: 'herb', label: 'Aloe vera', h: 0.5, spacing: 0.6, build(rng) {
+    // fleshy succulent leaves: ~2 cm thick at the base, a grooved upper face
+    // and a rounded back, tapering to a point; pale spots on younger leaves
     const gb = new GB(0.5);
     for (let l = 0; l < 16; l++) {
       gb.phase = rng.next() * TAU;
       const a = l * 2.4 + rng.next() * 0.3, ring = l / 16;
       const d = new V3(Math.cos(a), 0, Math.sin(a));
-      const pts = bladePts(d.clone().multiplyScalar(0.02), d, 0.45 * (1 - ring * 0.4), 0.15 + ring * 0.35, 0.2 + ring * 0.25, 5);
-      gb.strip(pts, pts.map((_, k) => 0.07 * (1 - k / 5.6)), side90(d), pts.map((_, k) => vary(col('#6a8a6a'), rng, 0.05).lerp(col('#8aa080'), k / 6)), { fold: 0.7, flex: 0.3 });
+      const pts = bladePts(d.clone().multiplyScalar(0.02), d, 0.48 * (1 - ring * 0.35), 0.06 + ring * 0.2, 0.08 + ring * 0.14, 7);
+      const n = pts.length - 1;
+      const widths = pts.map((_, k) => 0.075 * Math.pow(1 - k / n, 0.8) + 0.002);
+      const thick = pts.map((_, k) => 0.024 * Math.pow(1 - k / n, 0.9) + 0.0015);
+      const base = vary(col('#3f5e3c'), rng, 0.06), spot = col('#8a9a7a');
+      const colors = pts.map((_, k) => base.clone().lerp(col('#6a8458'), k / n * 0.6).lerp(spot, ring < 0.5 && k % 2 ? 0.25 : 0));
+      gb.thickStrip(pts, widths, side90(d), colors, { thick, channel: 0.35, cup: 0.35, flex: 0.25 });
     }
     return gb;
   } },
@@ -357,7 +413,9 @@ export const PLANTS = {
         const k = segs - 5 + Math.floor((l / L) * 5);
         const la = a + l * 2.4, ld = new V3(Math.cos(la), 0, Math.sin(la));
         const pts = bladePts(stem[k], ld, 0.6 + rng.next() * 0.5, 0.9 + rng.next() * 0.4, 0.9, 6);
-        gb.strip(pts, pts.map((_, q) => 0.07 * Math.sin(Math.PI * Math.min(0.95, q / 6 + 0.08))), side90(ld), [col('#3f7a26'), col('#6a9a3a')], { fold: 0.35, flex: 1.2, flutter: 0.5 });
+        const widths = pts.map((_, q) => 0.07 * Math.sin(Math.PI * Math.min(0.95, q / 6 + 0.08)));
+        if (o.lite) gb.strip(pts, widths, side90(ld), [col('#3f7a26'), col('#6a9a3a')], { fold: 0.35, flex: 1.2, flutter: 0.5 });
+        else gb.thickStrip(pts, widths, side90(ld), pts.map((_, q) => col('#3f7a26').lerp(col('#6a9a3a'), q / 6)), { thick: pts.map((_, q) => 0.002 * (1 - q / 8)), rib: pts.map((_, q) => 0.005 * (1 - q / 6)), cup: 0.15, flex: 1.2, flutter: 0.5 });
       }
       if (!o.lite) for (let l = 0; l < 3; l++) {
         const la = a + l * 2.1, ld = new V3(Math.cos(la), 0, Math.sin(la));
@@ -376,7 +434,9 @@ export const PLANTS = {
     for (let l = 1; l < segs - 1; l++) {
       const la = (l % 2) * Math.PI + rng.signed() * 0.4, ld = new V3(Math.cos(la), 0, Math.sin(la));
       const pts = bladePts(stem[l], ld, 0.7 + rng.next() * 0.2, 0.55, 0.6, o.lite ? 3 : 6);
-      gb.strip(pts, pts.map((_, q) => 0.08 * Math.sin(Math.PI * Math.min(0.95, q / pts.length + 0.1))), side90(ld), [col('#3f7a26'), col('#6a9a3a')], { fold: 0.35, flex: 1.1, flutter: 0.5 });
+      const widths = pts.map((_, q) => 0.08 * Math.sin(Math.PI * Math.min(0.95, q / pts.length + 0.1)));
+      if (o.lite) gb.strip(pts, widths, side90(ld), [col('#3f7a26'), col('#6a9a3a')], { fold: 0.35, flex: 1.1, flutter: 0.5 });
+      else gb.thickStrip(pts, widths, side90(ld), pts.map((_, q) => col('#3f7a26').lerp(col('#6a9a3a'), q / 6)), { thick: pts.map((_, q) => 0.0025 * (1 - q / 8)), rib: pts.map((_, q) => 0.004 * (1 - q / 6)), cup: 0.15, flex: 1.1, flutter: 0.5 });
     }
     // tassel
     const top = stem[segs];
@@ -449,9 +509,20 @@ export const PLANTS = {
     // head faces east (+x), nodding a little
     const top = stem[stem.length - 1], face = new V3(-0.45 + rng.signed() * 0.2, -0.2, 1).normalize();
     const c = top.clone().addScaledVector(face, 0.04);
-    gb.disc(c.clone().addScaledVector(face, -0.005), face, 0.17, col('#e8b41a'), col('#f6c81a'), o.lite ? 8 : 14);
-    gb.disc(c.clone().addScaledVector(face, 0.01), face, 0.09, col('#3a2a1a'), col('#5a3a1a'), o.lite ? 6 : 10);
-    gb.disc(c.clone().addScaledVector(face, -0.02), face.clone().negate(), 0.12, col('#4a7a2a'), col('#4a7a2a'), 8);
+    // seed disc: a shallow dome, then a ring of separate, slightly cupped
+    // petals, then the green bracts behind
+    gb.blob(c.clone().addScaledVector(face, 0.0), new V3(0.09, 0.022, 0.09), col('#3e2c1a'), { up: face, lat: 3, lon: o.lite ? 6 : 12 });
+    const a0 = Math.abs(face.y) < 0.9 ? new V3(0, 1, 0) : new V3(1, 0, 0);
+    const u = new V3().crossVectors(face, a0).normalize(), v = new V3().crossVectors(face, u);
+    const nP = o.lite ? 10 : 22;
+    for (let k = 0; k < nP; k++) {
+      const th = (k / nP) * TAU + (k % 2) * 0.12, rd = u.clone().multiplyScalar(Math.cos(th)).addScaledVector(v, Math.sin(th));
+      const L = 0.075 + rng.next() * 0.02, r0 = 0.085;
+      const p0 = c.clone().addScaledVector(rd, r0).addScaledVector(face, (k % 2) * -0.006);
+      const pts = [p0, p0.clone().addScaledVector(rd, L * 0.5).addScaledVector(face, 0.008), p0.clone().addScaledVector(rd, L).addScaledVector(face, -0.004)];
+      gb.strip(pts, [0.016, 0.026, 0.004], new V3().crossVectors(face, rd), [col('#e2a816'), col('#f6c81a'), col('#f8d23a')], { fold: 0.35, flex: 1, flutter: 0.3 });
+    }
+    gb.blob(c.clone().addScaledVector(face, -0.03), new V3(0.11, 0.025, 0.11), col('#4a7a2a'), { up: face, lat: 2, lon: 10 });
     return gb;
   } },
   chilli: { cat: 'crop', label: 'Mirchi (chilli)', h: 0.7, spacing: 0.45, build(rng, o) {
