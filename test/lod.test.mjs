@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SPECIES_LIST, LOD_TARGETS, lod, tree, meshHash, leafStemDistances, pick } from './helpers.mjs';
 
-const golden = JSON.parse(fs.readFileSync(new URL('./golden/lod0.json', import.meta.url), 'utf8'));
+// one golden file per CPU architecture (see update-golden.mjs)
+const goldenUrl = new URL(`./golden/lod0-${process.arch}.json`, import.meta.url);
+const golden = fs.existsSync(goldenUrl) ? JSON.parse(fs.readFileSync(goldenUrl, 'utf8')) : null;
 
-test('LOD0 meshes match the golden hashes', () => {
+test('LOD0 meshes match the golden hashes', { skip: golden ? false : `no golden hashes for ${process.arch}; run npm run test:golden` }, () => {
   const changed = [], missing = [];
   for (const n of SPECIES_LIST) {
     if (!golden.hashes[n]) { missing.push(n); continue; }

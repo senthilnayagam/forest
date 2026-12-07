@@ -58,7 +58,7 @@ FOREST_TEST_ALL=1 npm test   # every species, not just a sample of 12
 npm run test:golden  # after an intended change to full-detail meshes
 ```
 
-The tests check that the full-detail (LOD0) mesh of every species still matches `test/golden/lod0.json`, that LOD1–3 stay within 15% of their triangle targets, that every leaf stem sits within 0.5 m of bark at every LOD, that bark albedo isn't too dark, and the CLI's argument checks and GLB LOD layout. They run on GitHub Actions for every push and pull request.
+The tests check that the full-detail (LOD0) mesh of every species still matches `test/golden/lod0-<arch>.json` (the growth simulation magnifies last-bit floating-point differences, so x64 and Apple Silicon keep separate hashes), that LOD1–3 stay within 15% of their triangle targets, that every leaf stem sits within 0.5 m of bark at every LOD, that bark albedo isn't too dark, and the CLI's argument checks and GLB LOD layout. They run on GitHub Actions for every push and pull request.
 
 URL options: `?species=maple&age=80&seed=42&season=autumn&grass=0&mode=Jungle&hours=17.5&weather=storm&wind=gale&cycle=1`
 
