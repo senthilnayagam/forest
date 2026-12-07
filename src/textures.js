@@ -112,6 +112,14 @@ export const BARK_RECIPES = {
   kapok:      { kind: 'smooth', a: '#828070', b: '#a4a18e', mottle: 0.5, lent: 0.2, lentCol: '#5e5b4e', spines: 0.6, depth: 0.55 },
   tea:        { kind: 'smooth', a: '#6e6458', b: '#8c8274', mottle: 0.6, lent: 0.3, lentCol: '#4e463e', wrinkle: 0.2, depth: 0.25 },
   coffee:     { kind: 'smooth', a: '#7a7266', b: '#988e80', mottle: 0.5, lent: 0.2, lentCol: '#5a534a', cracks: 0.3, depth: 0.3 },
+  // rain tree: dark, rough, deeply fissured into long corky ridges
+  raintree:   { kind: 'furrow', fu: 12, fv: 3, warp: 0.22, cross: 0.55, dark: '#28221d', lite: '#6e6458', mid: '#4a4139', depth: 1.0 },
+  // Indian almond: grey-brown, shallow vertical fissures that flake
+  badam:      { kind: 'furrow', fu: 14, fv: 2, warp: 0.14, cross: 0.3, dark: '#3a352f', lite: '#8a8378', mid: '#625b52', depth: 0.6 },
+  // pungam: smooth grey-brown with raised lenticel bumps
+  pungam:     { kind: 'smooth', a: '#6c665c', b: '#8a8378', mottle: 0.5, lent: 0.55, lentCol: '#4e4a42', warts: 0.35, wrinkle: 0.2, depth: 0.4 },
+  // copper pod: smooth pale grey, finely wrinkled
+  copperpod:  { kind: 'smooth', a: '#77726a', b: '#9a958c', mottle: 0.45, lent: 0.3, lentCol: '#57534c', wrinkle: 0.45, depth: 0.35 },
   teak:       { kind: 'strips', fu: 22, a: '#6e6252', b: '#9c8e7a', dark: '#3e3428', peel: 0.5, depth: 0.6 },
   casuarina:  { kind: 'strips', fu: 18, a: '#5c4c3e', b: '#867260', dark: '#2e241c', peel: 0.7, depth: 0.75 },
 };
@@ -461,6 +469,7 @@ export function barkTextures(style, tint = '#ffffff', depth = 1, size = 512) {
       col[i * 4 + 2] = 255 * clamp01(Math.pow(c[2] * t[2], 0.66) * ao * 0.98);
       col[i * 4 + 3] = 255;
     }
+  normalizeAlbedo(col);
   const nrm = new Uint8ClampedArray(N * N * 4);
   const s = 9 * depth;
   for (let y = 0; y < N; y++)
@@ -480,6 +489,30 @@ export function barkTextures(style, tint = '#ffffff', depth = 1, size = 512) {
   const out = { map, normalMap, colorData: col, size: N };
   barkCache.set(key, out);
   return out;
+}
+
+// Physically based renderers expect bark albedo of roughly 0.1–0.2 linear
+// (measured bark: dark furrowed ~0.08, typical grey-brown ~0.15, birch ~0.5).
+// The palettes above were tuned by eye against a strong sky fill and many
+// averaged only ~0.04 linear, which reads as near-black under PBR lighting in
+// other engines. Lift dark barks toward that band in linear space — a single
+// multiplier, so pattern contrast and hue are kept — and leave light barks
+// (birch, arjuna, eucalyptus, poplar…) alone.
+export const BARK_ALBEDO = { floor: 0.15, keep: 0.35 };
+const s2l = new Float32Array(256).map((_, i) => { const s = i / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+const l2s = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+export function barkLinearMean(col) {
+  let m = 0;
+  for (let i = 0; i < col.length; i += 4) m += 0.2126 * s2l[col[i]] + 0.7152 * s2l[col[i + 1]] + 0.0722 * s2l[col[i + 2]];
+  return m / (col.length / 4);
+}
+function normalizeAlbedo(col) {
+  const m = barkLinearMean(col);
+  const { floor, keep } = BARK_ALBEDO;
+  if (!(m > 0) || m >= floor) return;
+  const k = (floor - (floor - m) * keep) / m;
+  for (let i = 0; i < col.length; i += 4)
+    for (let c = 0; c < 3; c++) col[i + c] = Math.round(255 * Math.min(1, l2s(s2l[col[i + c]] * k)));
 }
 
 function dataTex(arr, N, srgb) {
@@ -537,6 +570,9 @@ function leafOutline(shape, len, wid, rng) {
         return wid * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.9);
       case 'palash':
         return wid * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.48)), 0.7);
+      case 'badam':
+        // obovate: narrow wedge base, broadest near the tip, blunt apex
+        return wid * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.9)), 0.75) * (0.35 + 0.65 * Math.min(1, t * 1.6));
       case 'oak': {
         const base = Math.sin(Math.PI * Math.pow(t, 0.9)) * (0.55 + 0.45 * t);
         const lobes = 0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * 4.5));
@@ -748,8 +784,10 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     frond(S * 0.5, S * 0.97, rng.signed() * 0.1, S * 0.9, 0);
     return;
   }
-  if (shape === 'acacia' || shape === 'gulmohar' || shape === 'babool' || shape === 'khejri' || shape === 'jacaranda') {
-    // bipinnate: pinnae with many tiny leaflets
+  if (shape === 'acacia' || shape === 'gulmohar' || shape === 'babool' || shape === 'khejri' || shape === 'jacaranda' || shape === 'raintree' || shape === 'copperpod') {
+    // bipinnate: pinnae with many tiny leaflets (rain tree: fewer, larger)
+    const big = shape === 'raintree' ? 1.7 : shape === 'copperpod' ? 1.15 : 1;
+    const nl = shape === 'raintree' ? 6 : 10;
     ctx.strokeStyle = twig;
     ctx.lineWidth = S * 0.012;
     ctx.beginPath(); ctx.moveTo(S * 0.5, S * 0.98); ctx.lineTo(S * 0.5, S * 0.1); ctx.stroke();
@@ -763,13 +801,13 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
         ctx.beginPath(); ctx.moveTo(S * 0.5, y0);
         const ex = S * 0.5 + Math.sin(ang) * len, ey = y0 - Math.cos(ang) * len;
         ctx.lineTo(ex, ey); ctx.stroke();
-        for (let k = 1; k < 10; k++) {
-          const t = k / 10;
+        for (let k = 1; k < nl; k++) {
+          const t = k / nl;
           const lx = S * 0.5 + Math.sin(ang) * len * t, ly = y0 - Math.cos(ang) * len * t;
           for (const s2 of [-1, 1]) {
             ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.3);
             ctx.beginPath();
-            ctx.ellipse(lx + Math.cos(ang) * s2 * S * 0.022, ly + Math.sin(ang) * s2 * S * 0.022, S * 0.011, S * 0.026, ang + s2 * 0.4, 0, Math.PI * 2);
+            ctx.ellipse(lx + Math.cos(ang) * s2 * S * 0.022 * big, ly + Math.sin(ang) * s2 * S * 0.022 * big, S * 0.011 * big, S * 0.026 * big, ang + s2 * 0.4, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -804,6 +842,7 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     const wid = len * (cfg ? cfg.w : shape === 'willow' ? 0.18 : shape === 'olive' ? 0.2 : shape === 'poplar' ? 0.48 : shape === 'birch' ? 0.38 : shape === 'beech' ? 0.36 : 0.4);
     const tone = 0.85 + rng.next() * 0.3;
     const fill = shape === 'mango' && variant === 2 && i >= nLeaves - 2 ? [shade('#7a5a2a', tone), shade('#5a4a24', tone)] // bronze new flush at the tip
+      : shape === 'badam' && variant === 1 && i === 0 ? [shade('#b0402a', tone), shade('#8a3020', tone)] // an old leaf turning red before it falls
       : shape === 'olive'
       ? [shade(color, tone * 1.0), shade('#7f8a6c', tone * 0.9)]
       : [shade(color, tone * 1.12, 0.01), shade(color, tone * 0.85, -0.01)];
@@ -927,6 +966,8 @@ const BROAD = {
   hoak: { n: 5, big: 0.34, w: 0.3, o: 'birch' },
   jackfruit: { n: 4, big: 0.36, w: 0.48, o: 'jamun' },
   banyan: { n: 4, big: 0.4, w: 0.6, o: 'jamun' },
+  // Indian almond: big obovate leaves crowded at the twig tip
+  badam: { n: 5, big: 0.46, w: 0.6 },
 };
 // compound (pinnate) leaves
 const PINNATE = {
@@ -939,6 +980,8 @@ const PINNATE = {
   shisham: { pairs: 3, len: 0.12, w: 0.1, terminal: true, rach: 0.8, ang: 1.1, alternate: true },
   saraca: { pairs: 5, len: 0.22, w: 0.055, rach: 0.88, ang: 0.7 },
   amaltas: { pairs: 5, len: 0.18, w: 0.075, rach: 0.86, ang: 1.0 },
+  // pungam: 2–3 pairs of broad glossy leaflets and a terminal one
+  pungam: { pairs: 3, len: 0.2, w: 0.1, terminal: true, rach: 0.8, ang: 0.85 },
 };
 function drawPalmate(ctx, S, color, rng, variant) {
   // semal: 5–7 leaflets radiating from the tip of a long petiole

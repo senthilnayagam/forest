@@ -31,7 +31,8 @@ The same generator runs in Node without a browser, and writes GLB (or OBJ with P
 ```bash
 npm run forest -- list                                  # species keys and names
 npm run forest -- gen mango --age 40 --seed 7           # → trees/mango_7_40y.glb
-npm run forest -- gen banyan peepal --lods all --json   # one GLB per tree with LOD0–3 nodes, plus stats
+npm run forest -- gen banyan peepal --lods all --json   # one GLB per tree with LOD0–3 (MSFT_lod), plus stats
+npm run forest -- gen raintree --lods split             # one GLB per LOD: raintree_1234_60y_lod0.glb … lod3
 npm run forest -- gen coconut --count 5 --format obj    # five coconuts, OBJ + MTL + PNG
 npm run forest -- gen --all --age 30 --out exports/     # every species (about a minute)
 npm run forest -- gen hibiscus bougainvillea            # shrubs use the tree generator too
@@ -39,7 +40,25 @@ npm run forest -- plant wheat rice sugarcane            # grasses, herbs and cro
 npm run forest -- plant wheat --stage green --format obj
 ```
 
-Or link it once with `npm link` and call `forest gen …` directly. Options: `--age`, `--seed`, `--count`, `--season spring|summer|autumn|winter`, `--lods 0|1|2|3|all`, `--tris <n>` (cap the full-detail mesh), `--format glb|obj`, `--tex <px>`, `--no-leaves`, `--no-fruit`, `--out <dir>`, `--json`. Bark and leaves are the same procedural textures as the web app; a small built-in software canvas (`cli/canvas2d.mjs`) draws the leaf atlases, so there are no native dependencies.
+Or link it once with `npm link` and call `forest gen …` directly. Options: `--age 1–100`, `--seed`, `--count`, `--season spring|summer|autumn|winter`, `--lods 0|1|2|3|all|split`, `--tris <n>` (cap the full-detail mesh), `--format glb|obj`, `--tex <px>`, `--no-leaves`, `--no-fruit`, `--out <dir>`, `--json`. Bark and leaves are the same procedural textures as the web app; a small built-in software canvas (`cli/canvas2d.mjs`) draws the leaf atlases, so there are no native dependencies.
+
+### LODs in exported files
+
+`--lods all` writes one GLB. Only LOD0 is in the scene; LOD1–3 are linked to it with the [`MSFT_lod`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/MSFT_lod) extension, and `extras.MSFT_screencoverage` gives the switch points (LOD1 at 1.6 tree heights, LOD2 at 3.5, LOD3 at 7, for a 60° view). Viewers and engines that don't read `MSFT_lod` (Blender, most web viewers) show just the full-detail tree instead of four overlapping copies; Babylon.js and Unity glTFast switch levels. If your engine wants separate meshes, use `--lods split` for one file per LOD. OBJ has no way to mark LODs, so with `--format obj` both `all` and `split` write one file per LOD. The web app's "GLB (all LODs)" export uses the same `MSFT_lod` layout.
+
+Each LOD keeps the crown's outline: twigs too thin for the triangle budget are replaced by a single straight 3-sided stub (6 triangles) reaching to the far end of what grew there, and their leaves and fruit are moved onto the nearest drawn wood, so nothing floats at low detail.
+
+Bark albedo averages 0.1–0.2 linear for most species (birch, arjuna, eucalyptus and poplar are lighter), as physically based renderers expect.
+
+## Tests
+
+```bash
+npm test             # about 25 s
+FOREST_TEST_ALL=1 npm test   # every species, not just a sample of 12
+npm run test:golden  # after an intended change to full-detail meshes
+```
+
+The tests check that the full-detail (LOD0) mesh of every species still matches `test/golden/lod0.json`, that LOD1–3 stay within 15% of their triangle targets, that every leaf stem sits within 0.5 m of bark at every LOD, that bark albedo isn't too dark, and the CLI's argument checks and GLB LOD layout. They run on GitHub Actions for every push and pull request.
 
 URL options: `?species=maple&age=80&seed=42&season=autumn&grass=0&mode=Jungle&hours=17.5&weather=storm&wind=gale&cycle=1`
 
@@ -92,6 +111,10 @@ More Indian species:
 - **Areca palm.**
 - **Banana:** torn paddle leaves and a hanging bunch.
 - **Papaya:** lobed leaves on long stalks, fruit on the stem.
+- **Rain tree (Samanea saman):** a huge flat umbrella, far wider than tall, with bipinnate leaves, pink puff flowers and dark pods. It is also the rain tree in the rainforest and coastal scenes.
+- **Pungam (Pongamia):** a low, dense crown of drooping branches, glossy pinnate leaves, lilac flowers and short woody pods.
+- **Indian almond (Badam, Terminalia catappa):** pagoda tiers of horizontal branches, big obovate leaves (some turning red) and almond fruit.
+- **Copper pod (Peltophorum):** an open umbrella crown, fine bipinnate leaves, yellow flower spikes and rust-red pods.
 
 **Leaves → Show fruit / pods** turns fruit on or off.
 
@@ -102,16 +125,16 @@ More Indian species:
 - **Tropical rainforest**
 - **Indian mixed forest**
 - **Himalayan hills:** deodar, chir pine, banj oak and rhododendron
-- **Coastal Kerala:** coconut and areca groves with jackfruit, mango, cashew, rubber, casuarina, mangrove, banana, papaya, coffee and bamboo
+- **Coastal Kerala:** coconut and areca groves with jackfruit, mango, cashew, rubber, casuarina, mangrove, Indian almond, rain trees, banana, papaya, coffee and bamboo
 - **Arid Rajasthan:** khejri, babool, neem, banyan, shisham, palash and date palms
 
 The Indian mixed forest has:
 - tall trees: banyan, semal, sal, teak, peepal, arjuna and tamarind
-- a canopy of mango, jackfruit, jamun, neem, mahua, kadam, gulmohar, amaltas, palash, bael and ashoka
+- a canopy of mango, jackfruit, jamun, neem, mahua, kadam, gulmohar, amaltas, palash, bael, ashoka, pungam and copper pod
 - coconut and palmyra palms, and bamboo clumps
 - curry, amla, moringa, sandalwood and banana in the understory
 
-It grows 30 variants, which takes about 50 s.
+It grows 32 variants, which takes about 50 s.
 
 
 Set **Conditions → Scene → Jungle**, or press **🌴 Enter jungle**. It grows 14 tree variants (about 20 s) and scatters them as a layered rainforest:
@@ -142,7 +165,7 @@ Each variant has its own LODs and baked impostors, and every instance picks its 
 | Automatic LODs tuned to triangle targets | LOD 1–3 each have a target triangle count. A binary search on a single quality value trades radial segments, thin-branch culling, path decimation and leaf thinning (with size compensation) to land under the target. |
 | Baked impostors for distant forests | The tree is rendered from 8–24 directions into albedo and normal atlases. At runtime a camera-facing quad blends the two nearest views and relights them with the current sun. |
 | Real-time preview with sun, sky, shadows, grass and wind | Physical sky with image-based lighting, a sun you can move, soft shadows, about 90k instanced grass blades, and a three-level wind shader (trunk sway, branch sway, leaf flutter) that also drives the shadows. Leaves are translucent when backlit. |
-| Assets are yours | Export a GLB of the shown LOD or of all LODs (with switch distances in `extras`), a transparent PNG, the impostor atlases with their JSON layout, and presets as JSON. |
+| Assets are yours | Export a GLB of the shown LOD or of all LODs (LOD1–3 linked to LOD0 with `MSFT_lod`, switch distances in `extras`), a transparent PNG, the impostor atlases with their JSON layout, and presets as JSON. |
 
 Extras: a forest preview (up to 3000 instanced trees, each switching between LODs and impostors by distance), seasons (spring blossom on cherry, autumn colours, bare winter branches), and preset save and load.
 
@@ -151,7 +174,7 @@ One deliberate difference: EZ-Tree Pro requires WebGPU. This version uses WebGL2
 ## Layout
 
 - `src/growth.js`: the simulation (pure JS, runs in `growth.worker.js`)
-- `src/species.js`: the 12 presets (every value is also a slider default)
+- `src/species.js`: the 68 tree species presets (every value is also a slider default); grasses, herbs, shrubs and crops are in `src/plants.js`
 - `src/mesher.js`: tubes with parallel-transport frames, root flare, leaf cards, LOD search
 - `src/textures.js`: tileable procedural bark (albedo and normal) and leaf atlases
 - `src/wind.js`: wind and translucency patches for the standard materials

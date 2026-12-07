@@ -96,6 +96,10 @@ export function meshTree(sk, p, detail, opts = {}) {
   const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
   let tris = 0;
   const tmp = new THREE.Vector3();
+  // how many internodes of each chain are actually drawn at this detail
+  // (thin chains are dropped and others cut short); leaves and fruit on
+  // undrawn wood are re-anchored onto drawn wood below
+  const drawnK = new Int32Array(chains.length);
 
   for (let c = 0; c < chains.length; c++) {
     const ch = chains[c];
@@ -128,6 +132,7 @@ export function meshTree(sk, p, detail, opts = {}) {
       light.push(sk.light[id]);
     }
     if (pts.length < 2) continue;
+    drawnK[c] = pts.length - 1;
     // decimate
     if (detail.pathSkip > 1 && pts.length > 3) {
       const nlen = pts.length;
@@ -327,8 +332,74 @@ export function meshTree(sk, p, detail, opts = {}) {
     }
   }
 
+  // Stub twigs: where a chain is dropped (or cut short) but grows from drawn
+  // wood, draw one straight 3-sided segment from its base to its far end.
+  // Six triangles keep the crown's reach at low detail: foliage of the whole
+  // dropped subtree is anchored onto the stub instead of collapsing onto the
+  // big limbs (or floating in the air where the twigs used to be).
+  const stubOf = new Int32Array(chains.length).fill(-1);
+  const stubs = [];
+  if (detail.quality < 1) {
+    const drawnNode = new Uint8Array(sk.count);
+    for (let c = 0; c < chains.length; c++) for (let k = 0; k < drawnK[c]; k++) drawnNode[chains[c].ids[k]] = 1;
+    for (let c = 1; c < chains.length; c++) {
+      const ids = chains[c].ids, k0 = drawnK[c];
+      if (k0 >= ids.length) continue;
+      const from = k0 > 0 ? ids[k0 - 1] : sk.parent[ids[0]];
+      if (from < 0 || (k0 === 0 && !drawnNode[from])) continue;
+      const last = ids[ids.length - 1];
+      const a = P(from), b = P(last);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (len < 0.25) continue;
+      stubOf[c] = stubs.length;
+      stubs.push({ c, a, b, len, r: Math.max(Math.min(sk.radius[ids[k0]] * 0.7, minR * 0.45), 0.004), along0: k0 });
+    }
+    // aim each stub at the farthest point of everything that grew from its
+    // chain (side twigs included), so the crown keeps its full reach
+    const parentChain = (c) => { const pn = sk.parent[chains[c].ids[0]]; return pn >= 0 ? chainOf[pn] : -1; };
+    for (let i = 1; i < sk.count; i++) {
+      for (let c = chainOf[i], hop = 0; c > 0 && hop < 12; c = parentChain(c), hop++) {
+        const si = stubOf[c];
+        if (si < 0) continue;
+        const st = stubs[si];
+        const x = sk.pos[i * 3], y = sk.pos[i * 3 + 1], z = sk.pos[i * 3 + 2];
+        const d = Math.hypot(x - st.a[0], y - st.a[1], z - st.a[2]);
+        if (d > st.len) { st.len = d; st.b = [x, y, z]; }
+      }
+    }
+    tris += stubs.length * 6;
+    if (!countOnly) for (const st of stubs) {
+      const { c, a, b, len } = st;
+      const t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len];
+      const ref = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const u = [t[1] * ref[2] - t[2] * ref[1], t[2] * ref[0] - t[0] * ref[2], t[0] * ref[1] - t[1] * ref[0]];
+      const ul = Math.hypot(...u); u[0] /= ul; u[1] /= ul; u[2] /= ul;
+      const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
+      const base = pos.length / 3;
+      const along0 = (chainLen[c] * st.along0) / chains[c].ids.length;
+      for (let e = 0; e < 2; e++) {
+        const pt = e ? b : a, r = e ? st.r * 0.25 : st.r;
+        const bend = bendAt(c, e ? chainLen[c] : along0);
+        for (let j = 0; j < 3; j++) {
+          const th = (j / 3) * TAU, cs = Math.cos(th), sn = Math.sin(th);
+          const n = [u[0] * cs + v[0] * sn, u[1] * cs + v[1] * sn, u[2] * cs + v[2] * sn];
+          pos.push(pt[0] + n[0] * r, pt[1] + n[1] * r, pt[2] + n[2] * r);
+          nrm.push(n[0], n[1], n[2]);
+          uv.push(j / 3, e * len * 2);
+          col.push(0.75, 0.75, 0.75);
+          wind.push(bend, chainPhase[c], 0, 0);
+        }
+      }
+      for (let j = 0; j < 3; j++) {
+        const j2 = (j + 1) % 3;
+        idx.push(base + j, base + 3 + j, base + j2, base + j2, base + 3 + j, base + 3 + j2);
+      }
+    }
+  }
+
   const branchTris = tris;
-  const lctx = { chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer' };
+  const anchorOf = countOnly ? null : makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs, stubOf);
+  const lctx = { chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer', anchorOf };
   const L = buildLeaves(sk, p, detail, lctx);
   tris += L.tris;
   const F = buildFruit(sk, p, detail, lctx);
@@ -347,6 +418,58 @@ export function meshTree(sk, p, detail, opts = {}) {
 }
 
 // ── leaf cards ────────────────────────────────────────────────
+// Leaves and fruit belong to internodes. At reduced detail the thinnest
+// chains aren't drawn, so their foliage would float in mid-air. For an
+// undrawn internode i this finds the nearest point on drawn wood of its
+// nearest drawn ancestor's chain: { x, y, z } on the centre line, the wood
+// radius there, the chain index and position along it (for wind), and the
+// outward direction from that point to where the foliage originally was.
+// Drawn internodes return null and keep their foliage exactly where it is.
+function makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs = [], stubOf = null) {
+  const N = sk.count;
+  const drawn = new Uint8Array(N);
+  for (let c = 0; c < chains.length; c++) for (let k = 0; k < drawnK[c]; k++) drawn[chains[c].ids[k]] = 1;
+  const cache = new Map();
+  return (i) => {
+    if (drawn[i]) return null;
+    if (cache.has(i)) return cache.get(i);
+    const pi = sk.parent[i];
+    const ox = (sk.pos[i * 3] + sk.pos[pi * 3]) / 2, oy = (sk.pos[i * 3 + 1] + sk.pos[pi * 3 + 1]) / 2, oz = (sk.pos[i * 3 + 2] + sk.pos[pi * 3 + 2]) / 2;
+    // nearest stub up the ancestry (the dropped chain this foliage grew on)
+    for (let j = i; j > 0 && !drawn[j]; j = sk.parent[j]) {
+      const c = chainOf[j], si = stubOf ? stubOf[c] : -1;
+      if (si < 0 || posAlong[j] < drawnK[c]) continue;
+      const st = stubs[si];
+      const dx = st.b[0] - st.a[0], dy = st.b[1] - st.a[1], dz = st.b[2] - st.a[2];
+      const t = Math.max(0, Math.min(1, ((ox - st.a[0]) * dx + (oy - st.a[1]) * dy + (oz - st.a[2]) * dz) / (st.len * st.len)));
+      const x = st.a[0] + dx * t, y = st.a[1] + dy * t, z = st.a[2] + dz * t;
+      const dl = Math.hypot(ox - x, oy - y, oz - z);
+      const res = { x, y, z, r: st.r * (1 - 0.75 * t), ch: c, along: st.along0 + t * (chains[c].ids.length - st.along0), dir: dl > 1e-6 ? [(ox - x) / dl, (oy - y) / dl, (oz - z) / dl] : [0, 1, 0], moved: dl };
+      cache.set(i, res);
+      return res;
+    }
+    let a = sk.parent[i];
+    while (a > 0 && !drawn[a]) a = sk.parent[a];
+    const ca = chainOf[Math.max(0, a)], ids = chains[ca].ids, n = Math.max(1, drawnK[ca]);
+    let best = null;
+    for (let k = 0; k < n; k++) {
+      const b = ids[k], s0 = sk.parent[b] >= 0 ? sk.parent[b] : b;
+      const ax = sk.pos[s0 * 3], ay = sk.pos[s0 * 3 + 1], az = sk.pos[s0 * 3 + 2];
+      const dx = sk.pos[b * 3] - ax, dy = sk.pos[b * 3 + 1] - ay, dz = sk.pos[b * 3 + 2] - az;
+      const L2 = dx * dx + dy * dy + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((ox - ax) * dx + (oy - ay) * dy + (oz - az) * dz) / L2));
+      const x = ax + dx * t, y = ay + dy * t, z = az + dz * t;
+      const d2 = (ox - x) ** 2 + (oy - y) ** 2 + (oz - z) ** 2;
+      if (!best || d2 < best.d2) best = { d2, x, y, z, r: sk.radius[b], ch: ca, along: posAlong[b] - 1 + t };
+    }
+    const dl = Math.sqrt(best.d2);
+    const out = dl > 1e-6 ? [(ox - best.x) / dl, (oy - best.y) / dl, (oz - best.z) / dl] : [0, 1, 0];
+    const res = { x: best.x, y: best.y, z: best.z, r: best.r, ch: best.ch, along: Math.max(0, best.along), dir: out, moved: dl };
+    cache.set(i, res);
+    return res;
+  };
+}
+
 function buildLeaves(sk, p, detail, ctx) {
   const lf = p.leaf;
   const out = { tris: 0, count: 0, geometry: null };
@@ -364,14 +487,14 @@ function buildLeaves(sk, p, detail, ctx) {
   }
   if (cn) { cx /= cn; cy /= cn; cz /= cn; }
   const keep = detail.leafKeep;
-  const comp = Math.min(2.6, 1 / Math.sqrt(keep));
+  const comp = Math.min(4, 1 / Math.sqrt(keep));
   const card = lf.size * (lf.type === 'needle' ? 3.4 : lf.type === 'scale' ? 3.4 : 4.2);
   const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
   const base = new THREE.Color(1, 1, 1);
   const c = new THREE.Color();
   const autumn = ctx.season === 'autumn' && lf.type === 'broad';
     const up = new THREE.Vector3(0, 1, 0);
-  const d = new THREE.Vector3(), side = new THREE.Vector3(), nn = new THREE.Vector3(), out2 = new THREE.Vector3();
+  const d = new THREE.Vector3(), side = new THREE.Vector3(), nn = new THREE.Vector3(), out2 = new THREE.Vector3(), tmpDir = new THREE.Vector3();
   const corner = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
   for (let i = 1; i < N; i++) {
     const age = sk.seasons - sk.birth[i];
@@ -384,7 +507,8 @@ function buildLeaves(sk, p, detail, ctx) {
     const par = sk.parent[i];
     const a = [sk.pos[par * 3], sk.pos[par * 3 + 1], sk.pos[par * 3 + 2]];
     const b = [sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]];
-    const ch = ctx.chainOf[i];
+    const anc = ctx.anchorOf ? ctx.anchorOf(i) : null;
+    const ch = anc ? anc.ch : ctx.chainOf[i];
     for (let k = 0; k < n; k++) {
       // deterministic thinning for LODs
       const h = (hashSeed(i, k, 'k') % 10000) / 10000;
@@ -393,9 +517,16 @@ function buildLeaves(sk, p, detail, ctx) {
       out.tris += 2;
       if (ctx.countOnly) { rng.next(); continue; }
       const t = rng.next();
-      const px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, pz = a[2] + (b[2] - a[2]) * t;
+      let px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, pz = a[2] + (b[2] - a[2]) * t;
       // sprig direction: along the twig, splayed sideways, drooping
       d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      if (anc) {
+        // twig not drawn at this detail: sit on the drawn wood's surface,
+        // spread a little along it, and point out toward the original spot
+        const j = (t - 0.5) * card * 0.6;
+        px = anc.x + anc.dir[0] * anc.r + d.x * j; py = anc.y + anc.dir[1] * anc.r + d.y * j; pz = anc.z + anc.dir[2] * anc.r + d.z * j;
+        d.multiplyScalar(0.4).add(tmpDir.set(anc.dir[0], anc.dir[1], anc.dir[2]).multiplyScalar(0.6)).normalize();
+      }
       side.set(rng.signed(), rng.signed() * 0.3, rng.signed()).normalize();
       const conifer = lf.type !== 'broad';
       d.multiplyScalar(conifer ? 1.0 : 0.6).addScaledVector(side, conifer ? 0.45 : 0.8);
@@ -439,7 +570,7 @@ function buildLeaves(sk, p, detail, ctx) {
       // normal: bend toward crown-outward for soft canopy shading
       const bn = new THREE.Vector3().copy(nn).multiplyScalar(0.35).addScaledVector(out2, 0.65).normalize();
       const vb = pos.length / 3;
-      const bend = ctx.bendAt(ch, (ctx.chainLen[ch] * (ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
+      const bend = ctx.bendAt(ch, (ctx.chainLen[ch] * (anc ? anc.along : ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
       for (let q = 0; q < 4; q++) {
         const [cxq, cyq] = corner[q];
         const fold = Math.abs(cxq) * 0.15 * s; // slight V fold
@@ -712,8 +843,12 @@ function buildFruit(sk, p, detail, ctx) {
       if (sk.light[i] < 0.3 || !sk.hasBud[i]) continue;
       if (rng.next() > fr.chance) continue;
       const n = 1 + Math.floor(rng.next() * fr.cluster);
-      for (let k = 0; k < n; k++)
-        sites.push([sk.pos[i * 3] + rng.signed() * fr.size, sk.pos[i * 3 + 1] - fr.hang * (0.5 + rng.next()), sk.pos[i * 3 + 2] + rng.signed() * fr.size, i]);
+      const anc = ctx.anchorOf ? ctx.anchorOf(i) : null;
+      for (let k = 0; k < n; k++) {
+        const ox = rng.signed() * fr.size, oy = -fr.hang * (0.5 + rng.next()), oz = rng.signed() * fr.size;
+        if (anc) sites.push([anc.x + anc.dir[0] * (anc.r + fr.size) + ox, anc.y + oy, anc.z + anc.dir[2] * (anc.r + fr.size) + oz, i, null, null, null, anc]);
+        else sites.push([sk.pos[i * 3] + ox, sk.pos[i * 3 + 1] + oy, sk.pos[i * 3 + 2] + oz, i]);
+      }
     }
   }
   out.count = sites.length;
@@ -723,7 +858,7 @@ function buildFruit(sk, p, detail, ctx) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3();
   const nm = new THREE.Matrix3();
   const c1 = new THREE.Color(fr.color), c2 = new THREE.Color(fr.color2 || fr.color), c = new THREE.Color();
-  for (const [x, y, z, node, quat, colOver, sizeMul] of sites) {
+  for (const [x, y, z, node, quat, colOver, sizeMul, anc] of sites) {
     const s = fr.size * (0.8 + rng.next() * 0.4) * (sizeMul || 1);
     if (quat) { if (colOver) sc.set(s * 0.8, s * 1.3, s * 0.8); else sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.copy(quat); }
     else if (fr.shape === 'pod') { sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.setFromAxisAngle(new THREE.Vector3(rng.signed(), 0, rng.signed()).normalize(), rng.signed() * 0.25); }
@@ -733,8 +868,8 @@ function buildFruit(sk, p, detail, ctx) {
     nm.getNormalMatrix(m);
     c.copy(c1).lerp(c2, rng.next());
     if (colOver) c.set(colOver);
-    const ch = ctx.chainOf ? ctx.chainOf[node] : 0;
-    const bend = ctx.bendAt && ch >= 0 ? ctx.bendAt(ch, ctx.chainLen[ch]) + 0.15 : 0.2;
+    const ch = anc ? anc.ch : ctx.chainOf ? ctx.chainOf[node] : 0;
+    const bend = ctx.bendAt && ch >= 0 ? ctx.bendAt(ch, anc ? (ctx.chainLen[ch] * anc.along) / ctx.chains[ch].ids.length : ctx.chainLen[ch]) + 0.15 : 0.2;
     const ph = ctx.chainPhase ? ctx.chainPhase[ch] || 0 : 0;
     for (let i = 0; i < tp.count; i++) {
       v.fromBufferAttribute(tp, i).applyMatrix4(m);

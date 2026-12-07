@@ -628,11 +628,27 @@ async function exportGLB(all) {
     g.add(b);
     if (lod.leaves.attributes.position) { const l = new THREE.Mesh(exportGeometry(lod.leaves), el); l.name = `LOD${i}_leaves`; g.add(l); }
     if (lod.fruit?.attributes.position) { const f = new THREE.Mesh(exportGeometry(lod.fruit), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, name: 'fruit' })); f.name = `LOD${i}_fruit`; g.add(f); }
-    if (all && i > 0) g.visible = false;
     root.add(g);
   }
   root.userData = { generator: 'forest tree generator', species: state.species, seed: state.seed, age: state.age, params: P };
   const ex = new GLTFExporter();
+  // glTF has no hidden nodes, so four LOD groups side by side would all
+  // render. Keep only LOD0 in the scene and link LOD1–3 to it through
+  // MSFT_lod: viewers without LOD support show one tree, engines with it
+  // (Babylon.js, Unity glTFast, three.js via plugin…) switch levels.
+  if (all) {
+    const groups = root.children.slice();
+    ex.register((writer) => ({
+      afterParse() {
+        const id = groups.map((g) => writer.nodeMap.get(g));
+        const nodes = writer.json.nodes, rootIdx = writer.nodeMap.get(root);
+        nodes[rootIdx].children = [id[0]];
+        nodes[id[0]].extensions = { ...(nodes[id[0]].extensions || {}), MSFT_lod: { ids: id.slice(1) } };
+        nodes[id[0]].extras = { ...(nodes[id[0]].extras || {}), MSFT_screencoverage: [1.6, 3.5, 7].map((d) => +(1 / (2 * d * Math.tan(Math.PI / 6))).toFixed(4)).concat(0) };
+        writer.extensionsUsed.MSFT_lod = true;
+      },
+    }));
+  }
   const buf = await ex.parseAsync(root, { binary: true, onlyVisible: false });
   download(new Blob([buf], { type: 'model/gltf-binary' }), `${root.name}${all ? '_lods' : ''}.glb`);
 }
@@ -999,7 +1015,7 @@ function closeup(which = 'auto') {
   return kind;
 }
 
-window.__tree = { fields, get fieldsProgress() { return fieldsProgress; },
+window.__tree = { exportGLB, fields, get fieldsProgress() { return fieldsProgress; },
   closeup,
   state, get P() { return P; }, asset, regenerate, setView: (v) => { state.view = v; rebuildHero(); }, camera, controls, env, forest,
   setSpecies: (k) => { state.species = k; P = speciesDefaults(k); P.showLeaves = true; P.shadeDensity = P.shadeDensity ?? 0.22; rebuildGUI(); return regenerate({ frame: true }); },

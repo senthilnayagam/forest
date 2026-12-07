@@ -1,4 +1,4 @@
-// Twelve species. Each one sets the growth model (how it branches),
+// Tree species. Each one sets the growth model (how it branches),
 // the bark generator and the leaf generator. Every value here is also a
 // slider default in the UI, so a species is just a preset.
 
@@ -466,6 +466,36 @@ export const SPECIES = {
     bark: { style: 'beech', tint: '#8a8274', scale: 0.8, depth: 0.8 },
     leaf: { shape: 'mangrove', color: '#2f5a20', size: 0.11, perBud: 6, colorVar: 0.18 },
   }),
+  // ── avenue trees of South India ──
+  raintree: sp('raintree', 'Rain tree (Samanea saman)', {
+    // a vast, flat-topped umbrella much wider than tall on a short trunk
+    internode: 0.52, apical: 0.42, branchAngle: 52, lightSeek: 0.4, gravitropism: 0.11, plagio: 0.38, noise: 0.24,
+    irregularity: 0.3, shed: 0.2, flare: 1.0, buttress: 0.7, thickness: 1.3, stepsAt100: 42,
+    leaf: { shape: 'raintree', color: '#355f22', size: 0.15, perBud: 7, colorVar: 0.16, droop: 0.15, flowers: '#e86a9a', flowerAmount: 0.25 },
+    fruit: { color: '#2a1a12', color2: '#3e2a1c', size: 0.022, shape: 'pod', length: 8, chance: 0.03, cluster: 2, hang: 0.12 },
+  }),
+  pungam: sp('pungam', 'Pungam (Pongamia)', {
+    // short trunk, low dense crown of arching, drooping branches
+    internode: 0.36, apical: 0.46, branchAngle: 48, lightSeek: 0.3, gravitropism: 0.1, droop: 0.2, plagio: 0.2, noise: 0.22,
+    shed: 0.16, flare: 0.6, buttress: 0.3, stepsAt100: 32,
+    leaf: { shape: 'pungam', color: '#2f5c1c', size: 0.16, perBud: 6, colorVar: 0.22, droop: 0.5, leafAge: 2, flowers: '#d8b0d8', flowerAmount: 0.18 },
+    fruit: { color: '#8a7a52', color2: '#6e5e3e', size: 0.03, shape: 'pod', length: 2.2, chance: 0.06, cluster: 3, hang: 0.15 },
+  }),
+  badam: sp('badam', 'Indian almond (Badam, Terminalia catappa)', {
+    // pagoda form: tiers of horizontal branches in whorls up a straight leader
+    internode: 0.4, apical: 0.74, phyllotaxis: 'whorl', whorlCount: 5, whorlEvery: 4, branchAngle: 82, plagio: 0.55,
+    branchLength: 0.6, lightSeek: 0.18, gravitropism: 0.08, crownShade: 0.08, shed: 0.18, noise: 0.12,
+    flare: 0.6, buttress: 0.4, stepsAt100: 36,
+    leaf: { shape: 'badam', color: '#2e5a1c', size: 0.2, perBud: 5, colorVar: 0.3, leafAge: 2 },
+    fruit: { color: '#6a8a2a', color2: '#b0502a', size: 0.05, shape: 'ovoid', chance: 0.025, cluster: 2, hang: 0.12 },
+  }),
+  copperpod: sp('copperpod', 'Copper pod (Peltophorum)', {
+    // broad, open umbrella; upright yellow flower spikes, rust-red pods
+    internode: 0.46, apical: 0.46, branchAngle: 48, lightSeek: 0.38, gravitropism: 0.14, plagio: 0.3, noise: 0.22,
+    shed: 0.22, flare: 0.6, buttress: 0.4, stepsAt100: 36,
+    leaf: { shape: 'copperpod', color: '#2f5a1e', size: 0.14, perBud: 7, colorVar: 0.16, droop: 0.12, flowers: '#f2c418', flowerAmount: 0.45 },
+    fruit: { color: '#8a3418', color2: '#a8502a', size: 0.03, shape: 'pod', length: 3.5, chance: 0.06, cluster: 4, hang: 0.12 },
+  }),
   date: sp('date', 'Date palm (Khajur)', {
     form: 'palm', palmHeight: 16, palmGrowth: 0.3, palmCurve: 0.2, palmRadius: 0.2, lean: 5,
     flare: 0.4, buttress: 0.1, stepsAt100: 30,
@@ -507,7 +537,7 @@ export function speciesDefaults(name) {
 // measured height:diameter ratios (≈ 35–55 for forest-grown trees).
 const STEM = {
   pine: 1.45, chir: 1.65, spruce: 1.4, deodar: 1.4, cypress: 1.35, poplar: 1.55,
-  eucalyptus: 1.7, casuarina: 1.4, moringa: 1.6, semal: 1.6, kapok: 1.3,
+  eucalyptus: 1.7, casuarina: 1.4, moringa: 1.6, semal: 1.6, kapok: 1.3, badam: 1.2,
   birch: 1.25, kadam: 1.3, rubber: 1.3, teak: 1.3, sal: 1.2, ashoka: 1.25, jackfruit: 1.2,
 };
 for (const [k, v] of Object.entries(STEM)) if (SPECIES[k]) SPECIES[k].stem = v;
@@ -518,7 +548,7 @@ for (const [k, v] of Object.entries(STEM)) if (SPECIES[k]) SPECIES[k].stem = v;
 const BOLE = {
   teak: 0.3, sal: 0.3, rubber: 0.25, kadam: 0.22, eucalyptus: 0.35, semal: 0.3, kapok: 0.3,
   jamun: 0.12, arjuna: 0.1, mahua: 0.1, jackfruit: 0.14, poplar: 0.15, birch: 0.12, beech: 0.12,
-  ashoka: 0.1, shisham: 0.12, chir: 0.25, pine: 0.2, casuarina: 0.1,
+  ashoka: 0.1, shisham: 0.12, chir: 0.25, pine: 0.2, casuarina: 0.1, raintree: 0.08, badam: 0.1, copperpod: 0.1,
 };
 for (const [k, v] of Object.entries(BOLE)) if (SPECIES[k]) SPECIES[k].clearBole = v;
 

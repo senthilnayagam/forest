@@ -34,7 +34,9 @@ Options
   --seed <n>           random seed (default 1234); several trees: seed, seed+1, …
   --count <n>          trees per species with consecutive seeds (default 1)
   --season <s>         spring | summer | autumn | winter (default summer)
-  --lods <l>           0 (full detail, default), 1, 2, 3, or all (one file, a node per LOD)
+  --lods <l>           0 (full detail, default), 1, 2 or 3; all = one GLB with LOD1–3 linked
+                       to LOD0 through MSFT_lod (viewers without LOD support show LOD0 only);
+                       split = one file per LOD (OBJ always splits)
   --tris <n>           cap the full-detail mesh at about n triangles
   --format <f>         glb (default) or obj (writes .obj + .mtl + PNGs)
   --tex <px>           bark texture size (default 512; leaf atlas is 2×)
@@ -98,8 +100,10 @@ if (!list.length) fail('name at least one species (see "forest list"), or use --
 for (const n of list) if (!SPECIES[n] && !SHRUBS[n]) fail(PLANTS[n] ? `"${n}" is a plant: use "forest plant ${n}"` : `no species "${n}" (see "forest list")`);
 if (!['glb', 'obj'].includes(opt.format)) fail('--format must be glb or obj');
 if (!['spring', 'summer', 'autumn', 'winter'].includes(opt.season)) fail('--season must be spring, summer, autumn or winter');
-if (!(opt.age >= 1 && opt.age <= 200)) fail('--age must be between 1 and 200');
-const lodSet = opt.lods === 'all' ? [0, 1, 2, 3] : [Math.min(3, Math.max(0, +opt.lods | 0))];
+// same range as the app's age slider; growth is tuned (stepsAt100) up to 100
+if (!(opt.age >= 1 && opt.age <= 100)) fail('--age must be between 1 and 100');
+if (!['0', '1', '2', '3', 'all', 'split'].includes(String(opt.lods))) fail('--lods must be 0, 1, 2, 3, all or split');
+const lodSet = opt.lods === 'all' || opt.lods === 'split' ? [0, 1, 2, 3] : [Math.min(3, Math.max(0, +opt.lods | 0))];
 fs.mkdirSync(opt.out, { recursive: true });
 
 // ── same per-season tweaks as the web app ───────────────────
@@ -145,9 +149,13 @@ for (const name of list) {
     const bark = barkTextures(P.bark.style, P.bark.tint, P.bark.depth, opt.tex);
     const blossom = opt.season === 'winter' || !opt.fruit ? null : (P.leaf.flowers || (opt.season === 'spring' ? P.leaf.blossom : null));
     const atlas = opt.leaves ? leafAtlas(P.leaf, seasonLeafColor(P), blossom, opt.tex * 2) : null;
-    const base = `${name}_${seed}_${age}y${opt.season !== 'summer' ? '_' + opt.season : ''}${opt.lods === 'all' ? '_lods' : ''}`;
+    const base = `${name}_${seed}_${age}y${opt.season !== 'summer' ? '_' + opt.season : ''}${opt.lods === 'all' && opt.format === 'glb' ? '_lods' : ''}`;
     const tex = { barkMap: pngOf(bark.map.image), barkNormal: pngOf(bark.normalMap.image), leaves: atlas ? pngOf(atlas.canvas) : null };
-    const files = opt.format === 'glb' ? writeGLB(base, lods, tex, { name, seed, sk, P }) : writeOBJ(base, lods, tex);
+    // one file per LOD for 'split', and for OBJ (which has no way to mark
+    // LODs, so a single file would show all four overlapping)
+    const split = lods.length > 1 && (opt.lods === 'split' || opt.format === 'obj');
+    const groups = split ? lods.map((l) => [`${base}_lod${l.k}`, [l]]) : [[base, lods]];
+    const files = groups.flatMap(([b, ls]) => (opt.format === 'glb' ? writeGLB(b, ls, tex, { name, seed, sk, P }) : writeOBJ(b, ls, tex)));
     if (opt.json) {
       const stats = {
         species: name, label: P.label, seed, age: opt.age, season: opt.season,
@@ -215,15 +223,29 @@ function writeGLB(base, lods, tex, meta) {
   }) : -1;
   const fruitMat = w.material({ name: 'fruit', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.5 } });
   const H = meta.sk.height;
+  // switch distances in tree heights, and the matching MSFT_lod screen
+  // coverage (bounding height / view height at a 60° vertical FOV)
+  const DIST = [0, 1.6, 3.5, 7];
+  const cover = (k) => (k < 3 ? +(1 / (2 * DIST[k + 1] * Math.tan(Math.PI / 6))).toFixed(4) : 0);
   const lodNodes = lods.map((l) => {
     const kids = [];
     const add = (part, g, mat) => { if (!g || mat < 0) return; const m = w.mesh(`LOD${l.k}_${part}`, g, mat); if (m !== null) kids.push(w.node({ name: `LOD${l.k}_${part}`, mesh: m })); };
     add('branches', l.branches, barkMat);
     add('leaves', l.leaves, leafMat);
     add('fruit', l.fruit, fruitMat);
-    return w.node({ name: `LOD${l.k}`, children: kids, extras: { lodLevel: l.k, switchDistance: +([0, 1.6, 3.5, 7][l.k] * H).toFixed(2), triangles: l.tris } });
+    return w.node({ name: `LOD${l.k}`, children: kids, extras: { lodLevel: l.k, switchDistance: +(DIST[l.k] * H).toFixed(2), triangles: l.tris } });
   });
-  const root = w.node({ name: base, children: lodNodes, extras: { generator: 'forest tree generator', species: meta.name, seed: meta.seed, age: opt.age, season: opt.season, height: +H.toFixed(2) } });
+  // Several LODs in one file: only the first is in the scene. The others hang
+  // off it through MSFT_lod, so viewers without LOD support show one tree
+  // (not four overlapping copies) and engines that read MSFT_lod (Babylon.js,
+  // three.js via plugin, Unity glTFast…) can switch between them.
+  if (lodNodes.length > 1) {
+    const n0 = w.json.nodes[lodNodes[0]];
+    n0.extensions = { MSFT_lod: { ids: lodNodes.slice(1) } };
+    n0.extras.MSFT_screencoverage = lods.map((l) => cover(l.k));
+    (w.json.extensionsUsed ||= []).push('MSFT_lod');
+  }
+  const root = w.node({ name: base, children: [lodNodes[0]], extras: { generator: 'forest tree generator', species: meta.name, seed: meta.seed, age: opt.age, season: opt.season, height: +H.toFixed(2), lods: lods.map((l) => `LOD${l.k}`) } });
   const f = path.join(opt.out, base + '.glb');
   fs.writeFileSync(f, w.toBuffer([root]));
   return [f];

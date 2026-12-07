@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node --test test/*.test.mjs",
+    "test:golden": "node test/update-golden.mjs",
     "forest": "node cli/forest.mjs",
     "saver:mac": "bash screensaver/mac/build.sh",
     "saver:mac:install": "bash screensaver/mac/build.sh --install"
