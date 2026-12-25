@@ -1,0 +1,82 @@
+{
+  "banyan": {
+    "file": "banyan.jpg",
+    "author": "Bijay chaurasia",
+    "source": "https://commons.wikimedia.org/wiki/File:Banyan_tree_(Ficus_benghalensis)_in_Rajbiraj,_Nepal.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Banyan tree (Ficus benghalensis) in Rajbiraj, Nepal.jpg"
+  },
+  "coconut": {
+    "file": "coconut.jpg",
+    "author": "Masud Rana",
+    "source": "https://commons.wikimedia.org/wiki/File:Sea_View_from_himsori_bangladesh_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Sea View from himsori bangladesh (cropped).jpg"
+  },
+  "mango": {
+    "file": "mango.jpg",
+    "author": "Adityamadhav83",
+    "source": "https://commons.wikimedia.org/wiki/File:A_large_mango_tree_in_Kambalakonda_Wildlife_sanctuary.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "A large mango tree in Kambalakonda Wildlife sanctuary.jpg"
+  },
+  "neem": {
+    "file": "neem.jpg",
+    "author": "TheSlumPanda",
+    "source": "https://commons.wikimedia.org/wiki/File:Neem_Tree_in_Rajasthan,_India.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Neem Tree in Rajasthan, India.jpg"
+  },
+  "banana": {
+    "file": "banana.jpg",
+    "author": "Scot Nelson",
+    "source": "https://commons.wikimedia.org/wiki/File:Banana_single_rows.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "title": "Banana single rows.jpg"
+  },
+  "bamboo": {
+    "file": "bamboo.jpg",
+    "author": "Dvellakat",
+    "source": "https://commons.wikimedia.org/wiki/File:Bambusa_bamus.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Bambusa bamus.JPG"
+  },
+  "tamarind": {
+    "file": "tamarind.jpg",
+    "author": "Thamizhpparithi Maari",
+    "source": "https://commons.wikimedia.org/wiki/File:Tree_of_Tamarindus_indica,_Salem,_Tamil_Nadu,_India.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Tree of Tamarindus indica, Salem, Tamil Nadu, India.jpg"
+  },
+  "palmyra": {
+    "file": "palmyra.jpg",
+    "author": "Sooriya rsgks",
+    "source": "https://commons.wikimedia.org/wiki/File:Palm_tree_in_thoothukudi.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Palm tree in thoothukudi.JPG"
+  },
+  "raintree": {
+    "file": "raintree.jpg",
+    "author": "Mokkie",
+    "source": "https://commons.wikimedia.org/wiki/File:Rain_tree.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Rain tree.jpg"
+  },
+  "teak": {
+    "file": "teak.jpg",
+    "author": "J.M.Garg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tree_in_new_leaves_(Tectona_grandis)_I_IMG_8133.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Tree in new leaves (Tectona grandis) I IMG 8133.jpg"
+  }
+}

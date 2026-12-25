@@ -102,7 +102,9 @@ export function createDemoUI(api) {
   const windBtns = WINDS.map(([k, name]) => btn(name, `Wind: ${name}`, () => api.setWind(k), () => api.state.windPreset === k));
 
   const sceneGrp = group('Scene', sceneSel, speciesSel, viewSel, settingsBtn, plantSel, stageSel, plantView);
-  bar.append(tabs, sceneGrp, group('Time', ...timeBtns, cycleBtn), group('Sky', skySel), group('Wind', ...windBtns));
+  const lab = el('a', { textContent: 'Realism lab ↗', href: './realism.html' });
+  lab.style.color = '#c2e692';
+  bar.append(tabs, lab, sceneGrp, group('Time', ...timeBtns, cycleBtn), group('Sky', skySel), group('Wind', ...windBtns));
 
   let lastPlantMode = null;
   function refresh() {

@@ -29,7 +29,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, SAVER ? 1 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.getElementById('app').appendChild(renderer.domElement);
@@ -863,14 +863,15 @@ function setWindDir() {
 }
 
 // ── loop ─────────────────────────────────────────────────────
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
 let frames = 0, fpsT = 0;
 let lastFrame = 0;
 const saverFps = { value: 30 };
 function loop(now = 0) {
   if (SAVER && now - lastFrame < 1000 / saverFps.value - 2) { requestAnimationFrame(loop); return; }
   lastFrame = now;
-  const dt = Math.min(clock.getDelta(), 0.25);
+  timer.update();
+  const dt = Math.min(timer.getDelta(), 0.25);
   windUniforms.uTime.value += dt;
   if (state.dayCycle) {
     state.hours = (state.hours + dt * state.cycleSpeed / 60) % 24;

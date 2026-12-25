@@ -208,6 +208,27 @@ export function meshTree(sk, p, detail, opts = {}) {
     let segs = Math.max(3, Math.min(detail.radialMax, Math.max(segFloor, Math.round(detail.radialMax * Math.pow(rFirst / r0, 0.45)))));
     // the trunk carries the buttress ridges: give it enough sides to show them
     if (c === 0 && detail.quality > 0.5) segs = Math.max(segs, Math.round(16 + 16 * detail.quality));
+    // Optional portrait geometry. Culm joints and leaf scars need narrow
+    // rings on either side of a node to catch light at grazing angles.
+    const culm = p.form === 'bamboo' && sk.order[first] === 1;
+    const ringed = opts.cinematic && (culm || (isTrunk && p.form === 'palm' && p.name !== 'banana'));
+    const sculpt = opts.cinematic && !ringed && p.form !== 'palm' && p.form !== 'bamboo' && rFirst > 0.018;
+    if (ringed) {
+      segs = Math.max(segs, culm ? 12 : 36);
+      const np = [], nr = [], nl = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1];
+        np.push(a); nr.push(rad[i]); nl.push(light[i]);
+        if (!b || a[1] < 0 || b[1] - a[1] < 0.1) continue;
+        const width = Math.min(0.07, rad[i] * 0.12 / (b[1] - a[1]));
+        for (const t of [0.5 - width, 0.5, 0.5 + width]) {
+          np.push(a.map((x, k) => x + (b[k] - x) * t));
+          nr.push((rad[i] + (rad[i+1] - rad[i]) * t) * (t === 0.5 ? (culm ? 1.13 : 1.045) : 1));
+          nl.push(light[i]);
+        }
+      }
+      pts = np; rad = nr; light = nl;
+    }
     const rings = pts.length;
     if (countOnly) {
       tris += (rings - 1) * segs * 2 + (detail.tipCap ? segs : 0) + (c > 0 ? segs : 0);
@@ -265,6 +286,14 @@ export function meshTree(sk, p, detail, opts = {}) {
           rr *= 1 + 0.04 * Math.sin(th * 3 + pts[i][1] * 2.1) * Math.min(1, r0 * 8);
           groundAO = 0.6 + 0.4 * Math.min(1, h / 0.6);
         }
+        if (sculpt) {
+          // Longitudinal fluting and a swollen collar where a limb joins
+          // its parent. Keep the first ring buried inside the junction.
+          const x = along / Math.max(rFirst, 0.01);
+          const collar = isTrunk || anchored ? 0 : 0.18 * x * Math.exp(1 - x);
+          rr *= 1 + collar + 0.048 * Math.sin(3 * th + phase + along * 0.8)
+            + 0.022 * Math.sin(5 * th - phase + along * 2.1);
+        }
         const nx = Nn[i].x * cs + B[i].x * sn, ny = Nn[i].y * cs + B[i].y * sn, nz = Nn[i].z * cs + B[i].z * sn;
         pos.push(pts[i][0] + nx * rr, pts[i][1] + ny * rr, pts[i][2] + nz * rr);
         nrm.push(nx, ny, nz);
@@ -277,7 +306,7 @@ export function meshTree(sk, p, detail, opts = {}) {
     // the trunk's flare and ridges bend the surface away from the ring
     // normals; recompute its normals from the actual surface so the
     // buttresses catch light instead of shading like a smooth cone
-    if (isTrunk) {
+    if (isTrunk || sculpt || ringed) {
       const V = (i, j) => (base + Math.max(0, Math.min(rings - 1, i)) * (segs + 1) + ((j + segs) % segs)) * 3;
       for (let i = 0; i < rings; i++)
         for (let j = 0; j <= segs; j++) {

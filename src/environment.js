@@ -25,6 +25,8 @@ export class Environment {
     this.sky.scale.setScalar(4500);
     const u = this.sky.material.uniforms;
     u.mieDirectionalG.value = 0.82;
+    // Forest already renders a weather-driven cloud and star dome.
+    u.cloudCoverage.value = 0;
     scene.add(this.sky);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3.2);
@@ -43,6 +45,7 @@ export class Environment {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.envScene = new THREE.Scene();
     this.envSky = new Sky();
+    this.envSky.material.uniforms.cloudCoverage.value = 0;
     this.envSky.scale.setScalar(1000);
     this.envScene.add(this.envSky);
 
@@ -285,10 +288,10 @@ export class Environment {
 
     const sk = this.sky.material.uniforms;
     sk.sunPosition.value.copy(sunDir);
-    sk.turbidity.value = W.turbidity;
     sk.rayleigh.value = W.rayleigh * (1 - 0.8 * night);
-    sk.mieCoefficient.value = W.mie;
-    for (const k of ['sunPosition', 'turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG'])
+    // Sky r188 fixes the reference turbidity at 2.
+    sk.mieCoefficient.value = W.mie * W.turbidity / 2;
+    for (const k of ['sunPosition', 'rayleigh', 'mieCoefficient', 'mieDirectionalG'])
       this.envSky.material.uniforms[k].value = sk[k].value;
 
     // colour of direct light: white at noon, amber near the horizon, cool moonlight

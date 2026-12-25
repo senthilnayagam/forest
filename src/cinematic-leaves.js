@@ -1,0 +1,222 @@
+// Optional, additive LOD0 detail. The atlas stays in place behind these
+// blades, so even a large crown has a bounded, single-draw-call overlay.
+import * as THREE from 'three';
+import { hashSeed, makeRng } from './rng.js';
+import { patchWind } from './wind.js';
+
+const MAX_BLADES = 7200;
+const ROWS = 6;
+const V = THREE.Vector3;
+
+// length in leaf.size units, width/length, number of leaflet pairs
+const shapes = {
+  mango: [1.85, 0.25, 0], banyan: [1.4, 0.63, 0], teak: [1.55, 0.64, 0],
+  bamboo: [1.8, 0.15, 0], neem: [0.6, 0.26, 4], tamarind: [0.26, 0.43, 7],
+  raintree: [0.4, 0.54, 4],
+};
+
+function leafMaterial() {
+  const material = patchWind(new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.73,
+  }), { leaf: true });
+  const patch = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'cinematic-leaf';
+  material.onBeforeCompile = shader => {
+    patch(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 bladeUV;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nbladeUV = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 bladeUV;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Fade sub-pixel veins to prevent shimmer in full-tree views.
+        float across = abs(bladeUV.x);
+        float widthPx = fwidth(across);
+        float midrib = 1.0 - smoothstep(0.012, 0.028 + widthPx, across);
+        float line = (bladeUV.y - 0.17 * across * (1.25 - 0.5 * across)) * 9.0;
+        float stepPx = fwidth(line);
+        float vein = 1.0 - smoothstep(0.01, 0.036 + stepPx, abs(fract(line) - 0.5));
+        diffuseColor.rgb *= 1.0 + 0.62 * midrib * (1.0 - smoothstep(0.04, 0.4, widthPx))
+                          + 0.28 * vein * (1.0 - smoothstep(0.1, 0.5, stepPx));
+        if (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.2, 1.13, 1.3);
+      `);
+  };
+  return material;
+}
+
+export function cinematicLeaves(lod, p, seed = 1) {
+  const attrs = lod?.leaves?.attributes;
+  const lf = p.leaf;
+  if (!attrs?.position?.count || !attrs.wind || p.showLeaves === false) return null;
+  const frond = lf.type === 'frond';
+  const fan = lf.shape === 'fan', banana = lf.shape === 'banana';
+  if (frond ? !(fan || banana || lf.shape === 'palm') : lf.type !== 'broad') return null;
+
+  const [size, aspect, pairs] = shapes[lf.shape] ?? [1.45, 0.5, 0];
+  const cards = frond ? lod.leafCount : attrs.position.count / 4;
+  // Full-detail fans have a petiole, centre and two 19-vertex rings.
+  // Full-detail fronds have 10 sections with three blade and five keel vertices.
+  if (frond && cards * (fan ? 43 : 80) !== attrs.position.count) return null;
+  const perCard = frond ? (fan ? 44 : 66) : pairs ? 2 * pairs : 2;
+  const samples = Math.min(cards, Math.floor(MAX_BLADES / perCard));
+  const capacity = samples * perCard;
+  const maxV = capacity * ROWS * 3 + samples * 4;
+  const positions = new Float32Array(maxV * 3), colors = new Float32Array(maxV * 3);
+  const wind = new Float32Array(maxV * 4), uv = new Float32Array(maxV * 2);
+  const indices = new Uint32Array((capacity * (ROWS - 1) * 4 + samples * 2) * 3);
+  const rng = makeRng(hashSeed('cinematic', lf.shape, seed));
+  const tint = new THREE.Color(lf.color);
+  const color = new THREE.Color(), w = new THREE.Vector4();
+  let count = 0, used = 0;
+  function vertex(v, x, t, shade, flutter, phase) {
+    v.toArray(positions, count * 3);
+    colors[count * 3] = Math.min(1, color.r * shade);
+    colors[count * 3 + 1] = Math.min(1, color.g * shade);
+    colors[count * 3 + 2] = Math.min(1, color.b * shade);
+    uv[count * 2] = x; uv[count * 2 + 1] = t;
+    wind[count * 4] = w.x; wind[count * 4 + 1] = w.y;
+    wind[count * 4 + 2] = flutter; wind[count * 4 + 3] = phase;
+    return count++;
+  }
+  function quad(a,b,c,d) {
+    indices[used++] = a; indices[used++] = b; indices[used++] = c;
+    indices[used++] = a; indices[used++] = c; indices[used++] = d;
+  }
+  const center = new V(), edge = new V(), cross = new V(), normal = new V();
+  function blade(origin, axis, side, length, width, sag) {
+    const turn = rng.signed() * 0.48, phase = rng.next() * Math.PI * 2;
+    const tone = rng.range(0.81, 1.24), fold = rng.range(0.09, 0.26);
+    const curl = rng.signed() * 0.08;
+    const strength = Math.min(length * 0.9, 0.58);
+    for (let k = 0; k < ROWS; k++) {
+      const t = k / (ROWS - 1);
+      center.copy(origin).addScaledVector(axis, t * length).addScaledVector(side, curl * length * t * t);
+      center.y -= t * t * length * sag;
+      cross.copy(side).applyAxisAngle(axis, turn * t);
+      normal.crossVectors(cross, axis);
+      const r = 0.5 * width * (0.018 + Math.sin(Math.PI * t) ** (frond ? 0.32 : 0.82));
+      for (let s = -1; s <= 1; s++) {
+        edge.copy(center).addScaledVector(cross, s * r).addScaledVector(normal, -Math.abs(s) * r * fold);
+        const i = vertex(edge, s, t, tone * (0.78 + 0.32 * t), strength * t, phase);
+        if (k && s > -1) quad(i-4, i-3, i, i-1);
+      }
+    }
+  }
+
+  const read = i => new V().fromBufferAttribute(attrs.position, i);
+  function inherit(i) {
+    w.fromBufferAttribute(attrs.wind, i);
+    color.fromBufferAttribute(attrs.color, i).multiply(tint);
+  }
+  // Follow the banana blade's indexed triangles rather than drawing a
+  // straight vein through the air between two curved edges. Each row
+  // runs left → centre → right, with five more vertices for the keel.
+  function bananaVein(card, sign, start) {
+    const extent = rng.range(0.67, 0.9);
+    for (let k = 0; k < ROWS; k++) {
+      const t = k / (ROWS - 1);
+      const y = start + 0.045 * t;
+      const profile = Math.sin(Math.PI * (y - 0.12) / 0.88) ** 0.35;
+      const x = t * extent * profile;
+      const u = sign < 0 ? 1 - x : x;
+      const strip = Math.floor(y * 9);
+      const i = card * 80 + strip * 8 + (sign < 0 ? 0 : 1);
+      const v = y * 9 - strip;
+      const second = u + v > 1;
+      const a = second ? i+9 : i;
+      const b = i+1, c = i+8;
+      const weights = new V(Math.abs(1-u-v), second ? 1-v : u, second ? 1-u : v);
+      const at = (key, Type) => new Type().fromBufferAttribute(attrs[key], a).multiplyScalar(weights.x)
+        .addScaledVector(new Type().fromBufferAttribute(attrs[key], b), weights.y)
+        .addScaledVector(new Type().fromBufferAttribute(attrs[key], c), weights.z);
+      w.copy(at('wind', THREE.Vector4));
+      // Interpolate flutter as a phasor. Averaging angles would detach
+      // the vein whenever neighbouring vertices straddle the 2π seam.
+      let real = 0, imag = 0;
+      for (const [id, factor] of [[a, weights.x], [b, weights.y], [c, weights.z]]) {
+        const amplitude = factor * attrs.wind.getZ(id);
+        const angle = attrs.wind.getW(id);
+        real += amplitude * Math.cos(angle);
+        imag += amplitude * Math.sin(angle);
+      }
+      const phase = Math.atan2(imag, real);
+      w.z = Math.hypot(real, imag);
+      const point = at('position', V).addScaledVector(at('normal', V).normalize(), lf.size * 0.0006);
+      const along = read(c).sub(read(i)).normalize();
+      const r = lf.size * (0.0015 - t * 0.001);
+      const left = vertex(point.clone().addScaledVector(along, -r), -0.02, t, 1.3, w.z, phase);
+      vertex(point.addScaledVector(along, r), 0.02, t, 1.3, w.z, phase);
+      if (k) quad(left-2, left-1, left+1, left);
+    }
+  }
+  for (let sample = 0; sample < samples; sample++) {
+    // Stratification avoids concentrating the budget on one end of a tree.
+    const card = Math.floor((sample + rng.next()) * cards / samples);
+    if (fan) {
+      const i = card * 43, origin = read(i + 4);
+      inherit(i + 4);
+      for (let j = 0; j < perCard; j++) {
+        const u = (j + 0.5) * 18 / perCard;
+        const v = i + 24 + Math.floor(u);
+        const axis = read(v).lerp(read(v + 1), u % 1).sub(origin);
+        const len = axis.length() * rng.range(0.93, 1.08);
+        axis.normalize();
+        const side = axis.clone().cross(new V().fromBufferAttribute(attrs.normal, i + 4)).normalize();
+        blade(origin, axis, side, len, len * 0.065, rng.range(0.06, 0.19));
+      }
+    } else if (banana) {
+      inherit(card * 80 + 1);
+      for (let j = 0; j < 33; j++) {
+        for (const sign of [-1, 1]) bananaVein(card, sign, 0.145 + j * 0.024);
+      }
+    } else if (frond) {
+      for (let j = 1; j <= 33; j++) {
+        const u = j * 9 / 34;
+        const i = card * 80 + Math.floor(u) * 8 + 1;
+        const at = q => read(i + q).lerp(read(i + q + 8), u % 1);
+        const origin = at(0), along = read(i + 8).sub(read(i)).normalize();
+        inherit(i);
+        w.lerp(new THREE.Vector4().fromBufferAttribute(attrs.wind, i+8), u % 1);
+        for (const sign of [-1, 1]) {
+          const axis = at(sign).sub(origin);
+          const len = axis.length() * Math.sin(Math.PI * j / 34) ** 0.5;
+          axis.normalize().addScaledVector(along, rng.range(0.18, 0.4)).normalize();
+          const side = along.clone().addScaledVector(axis, -axis.dot(along)).normalize();
+          blade(origin, axis, side, len, lf.size * 0.011, rng.range(0.24, 0.53));
+        }
+      }
+    } else {
+      const i = card * 4;
+      inherit(i);
+      const origin = read(i).lerp(read(i+1), 0.5);
+      const side = read(i+1).sub(read(i)).normalize();
+      const axis = read(i+2).lerp(read(i+3), 0.5).sub(origin).normalize();
+      // Each petiole starts on the card's pinned stem and carries all
+      // leaflets, so their bases and the petiole sway together.
+      const stalk = lf.size * (pairs ? (lf.shape === 'neem' ? 1.95 : 1.2) : 0.32);
+      const width = lf.size * 0.014;
+      for (const t of [0, 1]) for (const sign of [-1, 1]) {
+        const point = origin.clone().addScaledVector(axis, stalk * t).addScaledVector(side, sign * width * (1 - t * 0.6));
+        vertex(point, sign * 0.01, t, 0.87, 0, 0);
+      }
+      quad(count-4, count-3, count-1, count-2);
+      for (let j = 0; j < perCard; j++) {
+        const t = pairs ? 0.18 + 0.82 * Math.floor(j/2) / (pairs - 1) : 1;
+        const angle = (j % 2 ? -1 : 1) * (pairs ? 1.28 - t * 0.39 : rng.range(0.3, 1.1));
+        const dir = axis.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle));
+        const across = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(axis, -Math.sin(angle));
+        across.applyAxisAngle(dir, rng.signed() * 0.65);
+        const len = lf.size * size * rng.range(0.84, 1.13);
+        blade(origin.clone().addScaledVector(axis, t * stalk), dir, across, len, len * aspect, lf.droop * 0.55);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, values, n] of [['position', positions, 3], ['color', colors, 3], ['wind', wind, 4], ['uv', uv, 2]])
+    geometry.setAttribute(name, new THREE.BufferAttribute(values.subarray(0, count * n), n));
+  geometry.setIndex(new THREE.BufferAttribute(indices.subarray(0, used), 1));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  const material = leafMaterial();
+  return { geometry, material, dispose() { geometry.dispose(); material.dispose(); } };
+}
