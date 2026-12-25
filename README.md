@@ -209,3 +209,13 @@ One deliberate difference: EZ-Tree Pro requires WebGPU. This version uses WebGL2
 - `src/main.js`: the app, UI (lil-gui) and exports
 
 Console helper: `__tree` (for example `__tree.setSpecies('willow')` or `__tree.setView('Impostor')`).
+
+## Tree physics
+
+Enable **Tree physics** in Realism Lab or open the generator's **Tree physics** folder to try static bending. Adjust gravity, wood density, stiffness, leaf and fruit weight, and rain saturation. Save the preset to retain your settings. Static exports bake the pose at every detail level.
+
+```sh
+npm run forest -- gen mango --physics --rain 75 --fruit-mass 1.5 --lods all --json --out trees
+```
+
+See [Tree physics](TREE_PHYSICS.md) for model assumptions and limitations. CLI physics options also enable the solver individually. Existing commands without physics options keep the original tree shape.

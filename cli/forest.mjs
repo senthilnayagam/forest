@@ -15,6 +15,7 @@ import { installCanvasShim } from './canvas2d.mjs';
 installCanvasShim();
 const { SPECIES, SPECIES_LIST, speciesDefaults, sp } = await import('../src/species.js');
 const { PLANTS, SHRUBS } = await import('../src/plants.js');
+const { poseTree, physicsControls, physicsOptions } = await import('../src/tree-physics.js');
 const { growTree } = await import('../src/growth.js');
 const { meshTree, detailFromQuality, qualityForTarget } = await import('../src/mesher.js');
 const { barkTextures, leafAtlas } = await import('../src/textures.js');
@@ -40,6 +41,9 @@ Options
   --tris <n>           cap the full-detail mesh at about n triangles
   --format <f>         glb (default) or obj (writes .obj + .mtl + PNGs)
   --tex <px>           bark texture size (default 512; leaf atlas is 2×)
+  --physics            bake gravity and bending into all tree LODs
+  --gravity <m/s²>     --density <kg/m³>    --stiffness <GPa>
+  --leaf-mass <x>      --fruit-mass <x>     --rain <0–100>
   --no-leaves          bark only          --no-fruit   leave out fruit and flowers
   --out <dir>          output folder (default ./trees)
   --json               also write a .json with the tree's stats and parameters
@@ -57,6 +61,8 @@ const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
 const opt = { stage: 'ripe', ageSet: false, age: 60, seed: 1234, count: 1, season: 'summer', lods: '0', format: 'glb', tex: 512, out: 'trees', leaves: true, fruit: true, json: false, quiet: false, all: false, tris: 0 };
 const names = [];
+const physics = physicsOptions();
+const physicsFlags = Object.fromEntries(Object.keys(physicsControls).map(id=>['--'+id.replace('Mass','-mass'),id]));
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const val = () => { const v = argv[++i]; if (v === undefined) fail(`${a} needs a value`); return v; };
@@ -73,6 +79,14 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--format') opt.format = val().toLowerCase();
   else if (a === '--tex') opt.tex = +val();
   else if (a === '--out' || a === '-o') opt.out = val();
+  else if (a === '--physics') physics.enabled = true;
+  else if (Object.hasOwn(physicsFlags,a)) {
+    const id = physicsFlags[a], [,min,max] = physicsControls[id];
+    const v = Number(val());
+    if (!Number.isFinite(v) || v<min || v>max) fail(a+' must be between '+min+' and '+max);
+    physics[id] = v;
+    physics.enabled = true;
+  }
   else if (a === '--no-leaves') opt.leaves = false;
   else if (a === '--no-fruit') opt.fruit = false;
   else if (a === '--json') opt.json = true;
@@ -139,9 +153,11 @@ for (const name of list) {
     const P = shrub ? sp(name, shrub.label, structuredClone(shrub.over)) : speciesDefaults(name);
     if (shrub) P.leaf.blossom = P.leaf.flowers;
     const age = shrub && !opt.ageSet ? shrub.age : opt.age;
-    const sk = growTree(structuredClone(P), age, seed);
+    if (physics.enabled) P.physics = physics;
+    const rest = growTree(structuredClone(P), age, seed);
     const p = meshParams(P);
     const mopts = { seed, season: opt.season };
+    const sk = poseTree(rest,p,mopts);
     const lods = [];
     for (const k of lodSet) {
       const target = k === 0 && opt.tris > 0 ? opt.tris : LOD_TARGETS[k];

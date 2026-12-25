@@ -1,3 +1,4 @@
+import { poseTree } from './tree-physics.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Environment } from './environment.js';
@@ -186,7 +187,8 @@ export function portrait(canvas) {
     const {seed,age,cinema} = settings;
     species = p.name;
     banyan = p.name === 'banyan';
-    const next = growTree({...structuredClone(base), banyanColumns:banyan && cinema}, age, seed);
+    const rest = growTree({...structuredClone(base), banyanColumns:banyan && cinema}, age, seed);
+    const next = poseTree(rest,p,{seed,season:meshSeason});
     const lod = meshTree(next, p, detailFromQuality(1), {seed, season:meshSeason, cinematic:cinema, foldLeaves:true});
     refreshLeaves = null;
     const maps = barkTextures(p.bark.style,p.bark.tint,p.bark.depth,cinema ? 1024 : 512);
@@ -251,7 +253,7 @@ export function portrait(canvas) {
     }
     const shape = profile();
     const triangles = tree.children.reduce((n,m)=>n+(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3,0);
-    return {height:bounds.max.y, triangles, shape};
+    return {height:bounds.max.y, triangles, shape, physics:next.physics};
   }
 
   async function still() {

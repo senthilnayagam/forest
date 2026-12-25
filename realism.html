@@ -58,6 +58,12 @@
     <label class="check"><input id="leafFall" type="checkbox"> Falling leaves</label>
   </div>
   <small id="seasonNote"></small>
+  <div class="row section"><h2>Tree physics</h2><label class="check"><input id="physics" aria-label="Enable tree physics" type="checkbox"> Enable</label></div>
+  <div id="physicsPanel" hidden>
+    <small id="loadStats" aria-live="polite"></small>
+    <div id="physicsSliders"></div>
+    <small>Visual estimates. Rain adds leaf weight. Bark wetness controls appearance.</small>
+  </div>
   <div class="row section"><h2>Tree structure</h2><button class="text" id="reset">Reset</button></div>
   <div class="row seed"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="999999" step="1" value="1234"><button id="random" title="Random seed" aria-label="Random seed">⚄</button></div>
   <div id="growth"></div>

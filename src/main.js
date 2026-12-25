@@ -1,3 +1,4 @@
+import { poseTree, physicsControls, physicsOptions } from './tree-physics.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
@@ -496,10 +497,10 @@ const { regenerate, regrow, remesh } = updates;
 function applyTree(skeleton, frame) {
   const t0 = performance.now();
   if (skeleton) {
-    asset.sk = skeleton;
+    asset.rest = skeleton;
     asset.simMs = skeleton.ms;
   }
-  const sk = asset.sk;
+  const sk = asset.sk = poseTree(asset.rest,meshParams(),state);
   updateTextures();
   buildLods(false);
   asset.height = Math.max(1, sk.height);
@@ -543,8 +544,8 @@ async function timeLapse() {
   for (const a of ages) {
     if (!growing) break;
     const t0 = performance.now();
-    const sk = await grow(P, a, state.seed);
-    asset.sk = sk;
+    asset.rest = await grow(P, a, state.seed);
+    const sk = asset.sk = poseTree(asset.rest,meshParams(),state);
     asset.simMs = sk.ms;
     asset.height = Math.max(1, sk.height);
     asset.extent = Math.max(0.5, sk.extent);
@@ -764,6 +765,13 @@ function rebuildGUI() {
   tr.add(P.bark, 'scale', 0.2, 3, 0.01).name('Bark scale').onChange(remesh);
   tr.add(P.bark, 'depth', 0, 2.5, 0.01).name('Bark relief').onChange(remesh);
   tr.close();
+
+  const physics = gui.addFolder('Tree physics');
+  P.physics = physicsOptions(P.physics);
+  physics.add(P.physics,'enabled').name('Weight and bending').onChange(remesh);
+  for (const [id,[label,min,max,step]] of Object.entries(physicsControls))
+    physics.add(P.physics,id,min,max,step).name(label).onChange(remesh);
+  physics.close();
 
   const lf = gui.addFolder('Leaves');
   lf.add(P, 'showLeaves').name('Show leaves').onChange(remesh);

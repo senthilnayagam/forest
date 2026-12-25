@@ -1,3 +1,4 @@
+import { physicsControls, physicsOptions } from './tree-physics.js';
 import { speciesDefaults, SPECIES_LIST } from './species.js';
 import { appearance, seasons } from './seasonal-foliage.js';
 import { portrait } from './portrait.js';
@@ -160,6 +161,10 @@ function build() {
   clearTimeout(timer);
   try {
     result = studio.build(params,settings);
+    const load = result.physics;
+    $('loadStats').textContent = load
+      ? 'Estimated mass '+Math.round(load.mass).toLocaleString()+' kg · maximum drop '+load.maxDrop.toFixed(2)+' m'
+      : 'No gravity load';
     $('stats').textContent = result.height.toFixed(1)+' m tall · '+result.triangles.toLocaleString()+' tree triangles';
     updateUrl();
   } catch (e) {
@@ -194,6 +199,11 @@ function slider(section, obj, prop, label, min, max, step, value, callback) {
   sync();
   $(section).append(row);
 }
+$('physics').onchange = () => {
+  params.physics.enabled = $('physics').checked;
+  $('physicsPanel').hidden = !params.physics.enabled;
+  queue();
+};
 function syncSeason() {
   const {p,canFruit,canBloom,fall,bare} = appearance(params,settings);
   $('season').value = settings.season;
@@ -223,6 +233,11 @@ for (const id of seasonalOptions) $(id).onchange = () => {
 };
 function controls(data) {
   const p = params, saved = data.params || {};
+  $('physics').checked = p.physics.enabled;
+  $('physicsPanel').hidden = !p.physics.enabled;
+  $('physicsSliders').replaceChildren();
+  for (const [id,[label,min,max,step]] of Object.entries(physicsControls))
+    slider('physicsSliders',p.physics,id,label,min,max,step,p.physics[id],queue);
   $('growth').replaceChildren();
   settings.age = ({areca:25,fern:8,papaya:5,bamboo:12,coffee:12,banana:5,tea:12})[key] ?? 45;
   slider('growth',settings,'age','Age in years',1,key==='banana'?10:100,1,data.age,queue);
@@ -270,7 +285,9 @@ function seed(n) {
 function select(name,data={}) {
   const changed = key !== name;
   key = name;
+  const previous = params?.physics;
   params = speciesDefaults(key);
+  params.physics = physicsOptions(data.params ? data.params.physics : previous);
   $('picker').value = key;
   // Keep sprays further down the sunlit side branches of mature broadleaf trees.
   if (benchmarks.includes(key) && !params.form) {
@@ -334,7 +351,7 @@ for (const name of names) {
 filterLibrary();
 $('previous').onclick = () => select(names[(names.indexOf(key)+names.length-1)%names.length]);
 $('next').onclick = () => select(names[(names.indexOf(key)+1)%names.length]);
-$('reset').onclick = () => select(key,{season:'summer',lab:{}});
+$('reset').onclick = () => select(key,{season:'summer',lab:{},params:{}});
 $('random').onclick = () => { seed(Math.floor(Math.random()*1e6)); queue(); };
 $('seed').onchange = e => { seed(e.target.valueAsNumber); queue(); };
 for (const id of ['light','cinema','floor','wind']) $(id).onchange = e => {
@@ -417,17 +434,24 @@ $('file').onchange = async e => {
     select(data.species,data);
   } catch { message('Choose a JSON preset for a supported tree.'); }
 };
+const physics = {enabled:query.get('physics')==='1'};
+for (const id of Object.keys(physicsControls)) {
+  if (query.get(id)) physics[id] = Number(query.get(id));
+}
 const initialLab = {};
 for (const id of seasonalOptions) {
   if (['0','1'].includes(query.get(id))) initialLab[id] = query.get(id)==='1';
 }
-select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234),reference:query.get('ref'),season:query.get('season'),lab:initialLab});
+select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234),reference:query.get('ref'),season:query.get('season'),lab:initialLab,params:{physics}});
 for (const button of document.querySelectorAll('[data-view]')) {
   if (button.dataset.view === query.get('view')) button.click();
 }
 function updateUrl() {
   const url = new URL(location.href);
   url.search = new URLSearchParams({species:key,seed:settings.seed});
+  if (params.physics.enabled) url.searchParams.set('physics','1');
+  for (const [id,control] of Object.entries(physicsControls))
+    if (params.physics[id]!==control[4]) url.searchParams.set(id,params.physics[id]);
   if (settings.season!=='summer') url.searchParams.set('season',settings.season);
   for (const id of seasonalOptions) {
     if (id==='leafFall' && settings.leafFall===motionAllowed) continue;

@@ -523,6 +523,17 @@ function makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs = [], stubOf =
   };
 }
 
+// Sample the same attachments used at full detail, independent of display LOD.
+export function attachmentCounts(sk, p, seed, season) {
+  const detail = detailFromQuality(1);
+  const leaves = new Uint32Array(sk.count), fruit = new Uint32Array(sk.count);
+  const ctx = {seed,season,countOnly:true,chainOf:[],leaves,fruit};
+  const sprays = buildLeaves(sk,p,detail,ctx);
+  if (sk.palm) leaves[sk.count-1] = sprays.count;
+  buildFruit(sk,p,detail,ctx);
+  return {leaves,fruit};
+}
+
 function buildLeaves(sk, p, detail, ctx) {
   const lf = p.leaf;
   const out = { tris: 0, count: 0, geometry: null };
@@ -577,6 +588,7 @@ function buildLeaves(sk, p, detail, ctx) {
       // deterministic thinning for LODs
       const h = (hashSeed(i, k, 'k') % 10000) / 10000;
       if (h > keep) continue;
+      if (ctx.leaves) ctx.leaves[i]++;
       out.count++;
       out.tris += ctx.folded ? 8 : 2;
       if (ctx.countOnly) continue;
@@ -962,6 +974,7 @@ function buildFruit(sk, p, detail, ctx) {
       }
     }
   }
+  if (ctx.fruit) for (const site of sites) ctx.fruit[site[3]]++;
   out.count = sites.length;
   out.tris = sites.length * (tp.count / 3);
   if (ctx.countOnly) return out;

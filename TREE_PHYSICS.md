@@ -1,6 +1,6 @@
 # Tree physics for Forest and Realism Lab
 
-**Proposal · 25 December 2026 · Awaiting implementation**
+**Plan · 25 December 2026 · Static weight and bending implemented**
 
 ## Goal
 
@@ -83,3 +83,11 @@ These are starting values for visual experiments. Calibrate species properties a
 - Preserve branch connections, trunk anchoring and fruit placement. Check ground intersections, especially for banyan roots.
 - Compare identical seeds, ages, cameras and lighting across all 68 presets. Inspect both front and side views. Use silhouette overlap as one diagnostic alongside visual review.
 - Confirm CLI and browser exports retain the same pose. Compare build time, memory and frame rate against the existing baseline.
+
+## First implementation
+
+The generator, Realism Lab and tree CLI now share an opt-in static solver. The default remains off to preserve existing seeded trees. Enable **Tree physics** in the Lab or **Weight and bending** in the generator. The Lab reports approximate above-ground mass excluding appended roots and the maximum vertical drop of a skeleton joint. Use the same species, seed and settings to compare the two poses.
+
+The solver counts leaf sprays and fruit at full detail, assigns estimated masses at their supporting nodes and accumulates forces and moments from the tips inward. It uses a tapered wood volume and a representative circular section per segment. Rain increases foliage load. Each branch rotates about its posed parent, with rotations smoothly limited above 0.05 radians toward a maximum of 0.14 radians. Paths to grounded prop roots stay rigid. All mesh levels share a single pose.
+
+The default density of 650 kg/m³ and stiffness of 8 GPa are visual tuning values. The estimates do not represent measured species properties. Palm leaf weight acts at the crown. Individual fronds retain their existing procedural curvature. Material calibration, growth adaptation, dynamic wind response, flexible root reactions, branch failure and stress overlays remain future work.
