@@ -7,6 +7,7 @@ import { barkTextures, leafAtlas, trimPortraitTextures } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
 import { createForestFloor } from './forest-floor.js';
 import { cinematicLeaves } from './cinematic-leaves.js';
+import { appearance, fallingLeaves } from './seasonal-foliage.js';
 import { modelProfile } from './silhouette.js';
 
 const V = T.Vector3;
@@ -43,7 +44,7 @@ export function portrait(canvas) {
   controls.maxPolarAngle = Math.PI * 0.515;
   controls.autoRotateSpeed = 1.35;
   let tree, floor, bounds, sk, config, bark, banyan, species, crown, view = 'Front', dirty = true;
-  let refreshLeaves;
+  let refreshLeaves, drifting;
   let last = performance.now();
   const sun = env.sun;
   sun.shadow.normalBias = 0.012;
@@ -65,6 +66,7 @@ export function portrait(canvas) {
     if (!tree) return;
     if (config.wind) windUniforms.uTime.value += dt;
     if (controls.autoRotate) controls.update(dt);
+    if (drifting?.mesh.visible) { drifting.advance(dt,config.wind); dirty = true; }
     if (dirty || config.wind || controls.autoRotate || env.envDirty) draw(dt);
   });
 
@@ -80,6 +82,7 @@ export function portrait(canvas) {
     }
     renderer.toneMappingExposure = config.exposure;
     windUniforms.uWind.value = config.wind ? .46 : 0;
+    if (drifting) drifting.mesh.visible = config.leafFall;
     if (floor) floor.visible = config.floor;
     if (bark) {
       bark.roughness = .97 - .61 * config.wetness;
@@ -178,15 +181,16 @@ export function portrait(canvas) {
     }
   }
 
-  function build(p, settings) {
+  function build(base, settings) {
+    const {p, meshSeason, fall, sheds, litter} = appearance(base, settings);
     const {seed,age,cinema} = settings;
     species = p.name;
     banyan = p.name === 'banyan';
-    const next = growTree({...structuredClone(p), banyanColumns:banyan && cinema}, age, seed);
-    const lod = meshTree(next, p, detailFromQuality(1), {seed, cinematic:cinema, foldLeaves:true});
+    const next = growTree({...structuredClone(base), banyanColumns:banyan && cinema}, age, seed);
+    const lod = meshTree(next, p, detailFromQuality(1), {seed, season:meshSeason, cinematic:cinema, foldLeaves:true});
     refreshLeaves = null;
     const maps = barkTextures(p.bark.style,p.bark.tint,p.bark.depth,cinema ? 1024 : 512);
-    const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.flowers || null, cinema ? 2048 : 1024);
+    const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.blossom, cinema ? 2048 : 1024);
     const group = new T.Group();
     function add(name,geo,mat) {
       if (!geo?.attributes.position?.count) { geo?.dispose(); mat.dispose(); return; }
@@ -207,7 +211,7 @@ export function portrait(canvas) {
     }),{leaf:true}));
     add('fruit',lod.fruit,patchWind(new T.MeshStandardMaterial({vertexColors:true,roughness:.65})));
 
-    const ground = createForestFloor({height:next.height,radius:next.extent,trunkRadius:next.radius[0],seed,species:p.name,bark:maps});
+    const ground = createForestFloor({height:next.height,radius:next.extent,trunkRadius:next.radius[0],seed,species:p.name,bark:maps,litter});
     if (tree) {
       scene.remove(tree, floor);
       floor.dispose();
@@ -219,6 +223,9 @@ export function portrait(canvas) {
     trimPortraitTextures(maps,atlas);
     sk = next; tree = group; floor = ground; bark = wood;
     scene.add(tree,floor);
+    drifting?.dispose();
+    drifting = fall ? fallingLeaves(lod,seed,sheds,p.leaf.size) : null;
+    if (drifting) scene.add(drifting.mesh);
     crown = lod.leaves?.attributes.position?.count ? new T.Box3().setFromBufferAttribute(lod.leaves.attributes.position) : null;
     bounds = new T.Box3().setFromObject(tree);
     bounds.min.y = 0;

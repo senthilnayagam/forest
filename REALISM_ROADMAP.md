@@ -40,3 +40,11 @@ Run `npm run dev` and open `/realism.html` on the printed local URL. The generat
 - Cinematic detail adds sculpted bark, branch junctions, stem rings, close foliage geometry and larger procedural texture maps. The lab has independent lighting, exposure, bark relief and wetness, wind, orbit, forest floor and portrait controls. Ground includes undulations, surface roots for broadleaf species, instanced grass, litter, stones and twigs. PNG export preserves the live framing with a 3,840-pixel long edge.
 - Browser checks covered all ten benchmark models, five-seed search, outline visibility, camera close-up, lighting, PNG download and JSON round-trip. A test tamarind export measured 3840 × 3607. Reloading its saved parameters reproduced 17.0 m, 352,748 tree triangles and 75% silhouette overlap. The later fuller broadleaf defaults have different counts. The production build and 39 tests passed with `FOREST_TEST_ALL=1 npm test`.
 - Remaining work includes broader licensed reference sets, calibrated human ratings, field-scanned materials, foliage LOD transitions, lighting studies, species-specific tuning, offline path tracing and larger forest benchmarks. The new detail is confined to the lab pending review. No new subjective rating has been assigned.
+
+## Proposed tree physics
+
+See [Tree physics for Forest and Realism Lab](TREE_PHYSICS.md) for the gravity model, species examples, controls, implementation phases and acceptance checks.
+
+## Seasonal appearance
+
+See [Seasonal foliage, flowers and fruit](SEASONAL_FOLIAGE.md) for the Realism Lab controls, visual behaviour and checks.

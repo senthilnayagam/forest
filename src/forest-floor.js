@@ -107,7 +107,7 @@ function terrain(rng, crown, trunk, moist) {
 
 // Folded and curved strips. A single litter leaf has a raised edge, while
 // a tuft contains several bowed blades with darker, narrower bases.
-function foliage(rng, grass) {
+export function foliage(rng, grass) {
   const pos = [], colors = [], indices = [];
   const steps = grass ? 3 : 5;
   for (let i = 0; i < (grass ? 7 : 1); i++) {
@@ -171,7 +171,7 @@ function roots(rng, trunk, elevation) {
   return geo;
 }
 
-export function createForestFloor({ height, radius, trunkRadius, seed = 1, species = 'oak', bark = null }) {
+export function createForestFloor({ height, radius, trunkRadius, seed = 1, species = 'oak', bark = null, litter = 510 }) {
   const group = new THREE.Group();
   group.name = 'Forest floor';
   const rng = makeRng(hashSeed('forest-floor', species, seed));
@@ -240,7 +240,7 @@ export function createForestFloor({ height, radius, trunkRadius, seed = 1, speci
   }
   scatter('Grass', foliage(rng, true), 2200, [0x789342,0x8d9c47,0x577631,0xa5a957,0x618339], extent);
   scatter('Stones', new THREE.DodecahedronGeometry(1), 135, [0x85755f,0x767165,0x5b544d], extent * 0.58);
-  scatter('Leaf litter', foliage(rng, false), 510, [0xaa7938,0x86652c,0x806433,0xb58946,0x714528], Math.max(3, crown*1.25));
+  scatter('Leaf litter', foliage(rng, false), litter, [0xaa7938,0x86652c,0x806433,0xb58946,0x714528], Math.max(3, crown*1.25));
   scatter('Twigs', new THREE.CylinderGeometry(0.42, 1, 1, 5).rotateZ(Math.PI/2), 68, [0x604a31,0x4f3923], Math.max(3, crown*1.18));
   group.dispose = () => {
     if (!group.children.length) return;

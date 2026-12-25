@@ -1,4 +1,5 @@
 import { speciesDefaults, SPECIES_LIST } from './species.js';
+import { appearance, seasons } from './seasonal-foliage.js';
 import { portrait } from './portrait.js';
 import { referenceProfile, overlap } from './silhouette.js';
 import { referencesFor } from './reference-outlines.js';
@@ -22,6 +23,10 @@ const species = Object.fromEntries(names.map(name => {
 const studio = portrait($('model'));
 const query = new URLSearchParams(location.search);
 const settings = {cinema:true, wind:false, floor:true, exposure:1, wetness:0, relief:1, light:'Daylight'};
+const motionAllowed = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const seasonalOptions = ['fruit','flowers','leafFall'];
+settings.season = 'summer';
+settings.leafFall = motionAllowed;
 let view = 'Front';
 let key, params, result, reference, points, drawing, custom, timer, messageTimer;
 function message(text) {
@@ -189,6 +194,33 @@ function slider(section, obj, prop, label, min, max, step, value, callback) {
   sync();
   $(section).append(row);
 }
+function syncSeason() {
+  const {p,canFruit,canBloom,fall,bare} = appearance(params,settings);
+  $('season').value = settings.season;
+  $('fruit').disabled = !canFruit;
+  $('fruit').checked = p.showFruit;
+  $('flowers').disabled = !canBloom;
+  $('flowers').checked = !!p.leaf.blossom;
+  $('leafFall').disabled = !fall;
+  $('leafFall').checked = fall && settings.leafFall;
+  const notes = [];
+  if (bare) notes.push('Bare winter branches.');
+  else {
+    if (!canFruit || !canBloom) notes.push('Dimmed fruit or flower options are unavailable for this species.');
+    if (!fall) notes.push('Leaf fall is available on broadleaf trees in autumn.');
+  }
+  $('seasonNote').textContent = notes.join(' ');
+}
+$('season').onchange = () => {
+  settings.season = $('season').value;
+  syncSeason();
+  queue();
+};
+for (const id of seasonalOptions) $(id).onchange = () => {
+  settings[id] = $(id).checked;
+  if (id==='leafFall') { studio.look(settings); updateUrl(); }
+  else queue();
+};
 function controls(data) {
   const p = params, saved = data.params || {};
   $('growth').replaceChildren();
@@ -214,6 +246,12 @@ function controls(data) {
   add('density','Leaf density',.2,2,.05,true);
   add('size','Leaf size',.01,Math.max(.5,p.leaf.size*2),.005,true);
   const lab = data.lab || {};
+  if (seasons.includes(data.season)) settings.season = data.season;
+  for (const id of seasonalOptions) {
+    if (typeof lab[id]==='boolean') settings[id] = lab[id];
+    else if (id!=='leafFall' || data.lab) settings[id] = id==='leafFall' ? motionAllowed : undefined;
+  }
+  syncSeason();
   $('look').replaceChildren();
   for (const [prop,label,min,max] of [['exposure','Exposure',.4,2],['relief','Bark relief',0,3],['wetness','Bark wetness',0,1]]) {
     slider('look',settings,prop,label,min,max,.05,lab[prop],()=>studio.look(settings));
@@ -241,7 +279,7 @@ function select(name,data={}) {
     params.leaf.size *= 1.15;
   }
   params.showLeaves = true;
-  params.leaf.blossom = params.leaf.flowers || null;
+
   const i = names.indexOf(key);
   [$('name').textContent,$('latin').textContent] = species[key];
   $('number').textContent = (i+1)+' / '+names.length;
@@ -296,7 +334,7 @@ for (const name of names) {
 filterLibrary();
 $('previous').onclick = () => select(names[(names.indexOf(key)+names.length-1)%names.length]);
 $('next').onclick = () => select(names[(names.indexOf(key)+1)%names.length]);
-$('reset').onclick = () => select(key);
+$('reset').onclick = () => select(key,{season:'summer',lab:{}});
 $('random').onclick = () => { seed(Math.floor(Math.random()*1e6)); queue(); };
 $('seed').onchange = e => { seed(e.target.valueAsNumber); queue(); };
 for (const id of ['light','cinema','floor','wind']) $(id).onchange = e => {
@@ -364,8 +402,8 @@ $('render').onclick = () => locked(async () => {
   if (result) download(await studio.still(),'png');
 });
 $('save').onclick = () => {
-  const {age,seed,...lab} = settings;
-  const data = {species:key,age,seed,season:'summer',params,lab,reference:activePhoto?.id};
+  const {age,seed,season,...lab} = settings;
+  const data = {species:key,age,seed,season,params,lab,reference:activePhoto?.id};
   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'json');
 };
 $('load').onclick = () => $('file').click();
@@ -379,13 +417,22 @@ $('file').onchange = async e => {
     select(data.species,data);
   } catch { message('Choose a JSON preset for a supported tree.'); }
 };
-select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234),reference:query.get('ref')});
+const initialLab = {};
+for (const id of seasonalOptions) {
+  if (['0','1'].includes(query.get(id))) initialLab[id] = query.get(id)==='1';
+}
+select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234),reference:query.get('ref'),season:query.get('season'),lab:initialLab});
 for (const button of document.querySelectorAll('[data-view]')) {
   if (button.dataset.view === query.get('view')) button.click();
 }
 function updateUrl() {
   const url = new URL(location.href);
   url.search = new URLSearchParams({species:key,seed:settings.seed});
+  if (settings.season!=='summer') url.searchParams.set('season',settings.season);
+  for (const id of seasonalOptions) {
+    if (id==='leafFall' && settings.leafFall===motionAllowed) continue;
+    if (typeof settings[id]==='boolean') url.searchParams.set(id,settings[id]?'1':'0');
+  }
   if (activePhoto && photos.length>1) url.searchParams.set('ref',activePhoto.id);
   if (view !== 'Front') url.searchParams.set('view',view);
   history.replaceState(null,'',url);

@@ -20,6 +20,12 @@ All 68 presets have reference photos, cinematic foliage and model export. Search
 
 The Lab scores 71 approximate silhouettes across 42 presets. Use the reference menu above the photo to switch between specimens. Each selection drives the score and five-seed comparison. For other views, use **Draw outline** on a complete subject or **Change photo** to load your own full-tree reference.
 
+## Realism Lab seasons
+
+Use **Season** to preview spring growth, summer foliage, autumn shedding or winter branches. The fruit and flower switches are independent where supported. Dimmed controls indicate unavailable features for that preset or season. Choose Gulmohar in autumn to try all three switches, or Maple for a stronger autumn colour change.
+
+**Falling leaves** controls airborne motion independently of wind. The animation starts disabled when the browser requests reduced motion. The seasonal canopy and ground litter remain when you turn off motion. Static model exports exclude drifting leaves. Lab URLs and saved presets retain seasonal choices. See [seasonal foliage](SEASONAL_FOLIAGE.md) for the design.
+
 ## Realism Lab exports
 
 Open `realism.html`, choose a tree, adjust the seed and detail, then select **Export**. The files use the current Lab model in metres, Y up. Frame your preferred view first because the camera influences which sprays receive extra blades.

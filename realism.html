@@ -48,6 +48,16 @@
   <div id="detail">Preparing reference…</div>
   <details><summary>How the score works</summary><p>Front view only. We align the outlines at the trunk base and scale to equal height. The score is the area shared by the two filled shapes divided by their combined area. It ignores gaps between leaves, texture and lighting. Use Outline to inspect or redraw the reference.</p></details>
   <button id="fit">Compare five seeds</button>
+  <div class="row section"><h2>Season</h2><select id="season" aria-label="Season">
+    <option value="spring">Spring</option><option value="summer" selected>Summer</option>
+    <option value="autumn">Autumn</option><option value="winter">Winter</option>
+  </select></div>
+  <div class="season-controls">
+    <label class="check"><input id="fruit" type="checkbox"> Fruit / pods</label>
+    <label class="check"><input id="flowers" type="checkbox"> Flowers</label>
+    <label class="check"><input id="leafFall" type="checkbox"> Falling leaves</label>
+  </div>
+  <small id="seasonNote"></small>
   <div class="row section"><h2>Tree structure</h2><button class="text" id="reset">Reset</button></div>
   <div class="row seed"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="999999" step="1" value="1234"><button id="random" title="Random seed" aria-label="Random seed">⚄</button></div>
   <div id="growth"></div>

@@ -52,3 +52,6 @@ input[type=range]{display:block;width:100%;height:5px;margin:9px 0 16px;cursor:p
 #exports button:hover,#exports button:focus-visible{background:#334034}
 #exports p{font-size:12px;color:var(--muted);margin:6px 10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 @media(max-width:620px){#exports{top:98px}}
+.season-controls{display:flex;flex-wrap:wrap;column-gap:16px}
+.season-controls label:has(:disabled){color:var(--muted);cursor:default}
+#seasonNote{display:block;margin-top:8px}
