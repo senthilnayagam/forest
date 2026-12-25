@@ -9,17 +9,26 @@
 <header>
   <a class="brand" href="./" title="Return to Forest"><svg width="26" height="29" viewBox="0 0 26 29" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M13 1 3 16h5l-6 8h22l-6-8h5Z"/><path d="M13 11v18m0-7-5-5m5 2 4-5"/></svg>Forest</a>
   <span class="title">Realism lab</span>
-  <div class="actions"><button id="load">Load preset</button><input type="file" id="file" accept=".json" hidden><button id="save">Save preset</button><button class="accent" id="render">Export 4K PNG</button></div>
+  <div class="actions"><button id="load">Load preset</button><input type="file" id="file" accept=".json" hidden><button id="save">Save preset</button><button class="accent" popovertarget="exports">Export ▾</button></div>
+  <div popover id="exports" aria-label="Export options">
+    <strong>3D model</strong>
+    <button data-export="glb">Tree <small>GLB</small></button>
+    <button data-export="ground">Tree with ground <small>GLB</small></button>
+    <button data-export="obj">OBJ + MTL + textures <small>ZIP</small></button>
+    <button data-export="textures">Texture maps <small>ZIP</small></button>
+    <p>Static geometry at the current detail level. Wind and lighting stay in the Lab.</p>
+    <button id="render">4K image <small>PNG</small></button>
+  </div>
 </header>
 <main>
  <div class="workspace">
   <div class="headline"><div><h1 id="name">Rain tree</h1><em id="latin"></em></div>
-   <div class="switch"><button id="previous" aria-label="Previous species">←</button><span id="number"></span><button id="next" aria-label="Next species">→</button></div>
+   <div class="switch"><select id="picker" aria-label="All tree presets"></select><button id="previous" aria-label="Previous species">←</button><span id="number"></span><button id="next" aria-label="Next species">→</button></div>
   </div>
   <div class="pair">
    <section class="pane">
     <div id="photo"><img id="reference" alt="Botanical reference"><svg id="trace" preserveAspectRatio="none"><polygon/></svg></div>
-    <span class="tag">Reference</span>
+    <select class="tag" id="referencePicker" aria-label="Reference photo"></select><button id="choosePhoto" hidden>Choose a local reference photo</button>
     <div class="tools"><button id="outline" aria-pressed="false">Outline</button><button id="redraw" hidden>Redraw</button><button id="upload">Change photo</button><input type="file" id="input" accept="image/png,image/jpeg,image/webp" hidden></div>
     <div id="drawing" hidden>Trace tree. <button id="undo">Undo</button> <button id="finish">Finish</button> <button id="cancel">Cancel</button></div>
    </section>
@@ -30,7 +39,7 @@
    </section>
   </div>
   <div class="info"><div id="credit"></div><div id="stats"></div></div>
-  <div class="striphead"><h2>Benchmark species</h2><span>10 trees</span></div>
+  <div class="striphead"><h2>Species library</h2><span id="matches" aria-live="polite"></span><input type="search" id="search" aria-label="Search species" placeholder="Find a species…"></div>
   <div id="species"></div>
  </div>
  <aside>

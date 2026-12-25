@@ -14,6 +14,24 @@ npm run dev        # http://localhost:5173
 npm run build      # static build in dist/
 ```
 
+## Realism Lab species library
+
+All 68 presets have reference photos, cinematic foliage and model export. Search the library by common name, botanical name or preset key. General presets such as pine use a representative species. Select a photo credit for the original Commons file and licence. The gallery uses resized thumbnails of the credited images.
+
+The Lab scores 71 approximate silhouettes across 42 presets. Use the reference menu above the photo to switch between specimens. Each selection drives the score and five-seed comparison. For other views, use **Draw outline** on a complete subject or **Change photo** to load your own full-tree reference.
+
+## Realism Lab exports
+
+Open `realism.html`, choose a tree, adjust the seed and detail, then select **Export**. The files use the current Lab model in metres, Y up. Frame your preferred view first because the camera influences which sprays receive extra blades.
+
+- **Tree (GLB)** embeds the meshes, vertex colours, bark maps and leaf atlas. This is the recommended option for Blender or another Three.js scene.
+- **Tree with ground (GLB)** includes a local terrain patch and the available surface roots, grass, stones, leaf litter and twigs, even if the floor is hidden in the preview. The distant hills are omitted.
+- **OBJ + MTL + textures (ZIP)** contains the tree only. Extract the files together. OBJ support for vertex colours, normal maps, roughness and two-sided foliage varies by importer.
+- **Texture maps (ZIP)** contains bark colour and normals, leaf colour with alpha and a separate opacity mask. Cinematic detail adds the bark roughness map. Use sRGB for colour and non-colour data for the other maps.
+- **4K image (PNG)** captures the lit view.
+
+Model exports are static. The Lab's procedural wind, shader-only leaf veins and translucency, sky and lighting are not baked into them. Save a JSON preset to keep editing the tree in the Lab.
+
 ## Screensaver
 
 `?saver=1` turns the app into a screensaver: no interface, a slow playlist of forest and farm flyovers with the sun moving through the day, the odd rainy scene, and a 30 fps cap. On macOS it is also packaged as a real `.saver` that runs fully offline:

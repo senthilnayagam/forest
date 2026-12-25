@@ -1,22 +1,28 @@
-import { speciesDefaults } from './species.js';
+import { speciesDefaults, SPECIES_LIST } from './species.js';
 import { portrait } from './portrait.js';
 import { referenceProfile, overlap } from './silhouette.js';
-import { referenceOutlines } from './reference-outlines.js';
+import { referencesFor } from './reference-outlines.js';
 
-const species = {
-  neem:['Neem','Azadirachta indica'], raintree:['Rain tree','Samanea saman'],
-  coconut:['Coconut','Cocos nucifera'], mango:['Mango','Mangifera indica'],
-  tamarind:['Tamarind','Tamarindus indica'], teak:['Teak','Tectona grandis'],
-  banyan:['Banyan','Ficus benghalensis'], banana:['Banana','Musa spp.'],
-  bamboo:['Bamboo','Bambusoideae'], palmyra:['Palmyra','Borassus flabellifer'],
-};
-const names = Object.keys(species);
+// Keep the original ten first and preserve their saved growth defaults.
+const benchmarks = ['neem','raintree','coconut','mango','tamarind','teak','banyan','banana','bamboo','palmyra'];
+const names = [...benchmarks,...SPECIES_LIST.filter(key=>!benchmarks.includes(key))];
 const $ = id => document.getElementById(id);
 const photo = $('reference'), trace = $('trace'), pane = $('photo').parentElement;
-const manifest = await fetch('./references/manifest.json').then(r=>r.json()).catch(()=>({}));
+const picker = $('referencePicker');
+const [manifest, gallery] = await Promise.all([
+  fetch('./references/manifest.json').then(r=>r.json()).catch(()=>({})),
+  fetch('./reference-outlines/manifest.json').then(r=>r.json()).catch(()=>[]),
+]);
+let photos, activePhoto;
+const species = Object.fromEntries(names.map(name => {
+  const label = speciesDefaults(name).label;
+  const short = name === 'raintree' ? 'Rain tree' : name[0].toUpperCase()+name.slice(1);
+  return [name, [benchmarks.includes(name) ? short : label, manifest[name]?.taxon ?? '']];
+}));
 const studio = portrait($('model'));
 const query = new URLSearchParams(location.search);
 const settings = {cinema:true, wind:false, floor:true, exposure:1, wetness:0, relief:1, light:'Daylight'};
+let view = 'Front';
 let key, params, result, reference, points, drawing, custom, timer, messageTimer;
 function message(text) {
   $('status').textContent = text;
@@ -31,8 +37,9 @@ function score() {
   $('fit').disabled = n == null || !!drawing;
   $('detail').textContent = drawing ? 'Click along the outer edge and include the trunk base.'
     : reference ? 'Approximate outline · fixed front view'
+    : !custom && !manifest[key] ? 'Choose a full-tree photo to compare.'
     : custom ? 'Draw an outline to enable comparison.'
-    : 'Partial or group view · use a full tree photo to score.';
+    : 'No saved outline · trace a complete tree to score.';
   return n;
 }
 function paint() {
@@ -49,6 +56,7 @@ function show(showOutline, edit = false) {
   $('outline').textContent = points ? 'Outline' : 'Draw outline';
   $('redraw').hidden = !showOutline;
   $('drawing').hidden = !edit;
+  picker.hidden = edit;
   pane.querySelector('.tools').hidden = edit;
   paint();
   score();
@@ -70,7 +78,7 @@ $('finish').onclick = () => {
   reference = profile;
   points = drawing;
   if (!custom) {
-    try { localStorage.setItem('forest-outline-'+key,JSON.stringify(points)); }
+    try { localStorage.setItem(activePhoto.storage,JSON.stringify(points)); }
     catch { message('Outline available for this session only.'); }
   }
   show(true);
@@ -95,30 +103,51 @@ function link(url,label,title) {
   a.href = url; a.textContent = label; a.target = '_blank'; a.rel = 'noopener'; a.title = title;
   return a;
 }
-function setPhoto(file) {
+function chooseReference(id) {
+  photos = referencesFor(key,manifest[key],gallery);
+  picker.replaceChildren(...photos.map((ref,i)=>new Option(
+    ref.points ? 'Reference '+(i+1)+' · scored' : 'Original photo',ref.id
+  )));
+  const saved = photos.find(ref=>{
+    try { return localStorage.getItem(ref.storage); } catch { return false; }
+  });
+  setPhoto(null,photos.find(ref=>ref.id===id) ?? saved ?? photos[0]);
+}
+picker.onchange = () => {
+  setPhoto(null,photos.find(ref=>ref.id===picker.value));
+  updateUrl();
+};
+function setPhoto(file,ref) {
+  activePhoto = ref;
+  picker.querySelector('[value="local"]')?.remove();
+  if (file) picker.add(new Option('Local photo','local'));
+  picker.value = file ? 'local' : ref?.id ?? '';
+  picker.disabled = picker.length < 2;
   if (custom) URL.revokeObjectURL(custom);
   custom = file ? URL.createObjectURL(file) : null;
   reference = points = null;
-  const ref = manifest[key];
+  const missing = !file && !ref;
+  $('choosePhoto').hidden = !missing;
+  $('photo').hidden = missing;
   $('outline').disabled = true;
   photo.alt = species[key][0]+' reference';
   if (file) {
     photo.src = custom;
     $('credit').textContent = file.name+' · local photo';
   } else if (ref) {
-    points = referenceOutlines[key];
-    try { points = JSON.parse(localStorage.getItem('forest-outline-'+key)) || points; } catch {}
-    photo.src = './references/'+ref.file;
+    points = ref.points;
+    try { points = JSON.parse(localStorage.getItem(ref.storage)) || points; } catch {}
+    photo.src = ref.src;
     $('credit').replaceChildren('Photo by ',link(ref.source,ref.author,ref.title),' · ',link(ref.licenseUrl,ref.license,ref.license));
   } else {
     photo.removeAttribute('src');
-    $('credit').textContent = 'Choose a local reference.';
+    $('credit').textContent = 'Local references stay in your browser.';
   }
   show(false);
 }
-$('upload').onclick = () => $('input').click();
+$('choosePhoto').onclick = $('upload').onclick = () => $('input').click();
 $('input').onchange = e => {
-  if (e.target.files[0]) setPhoto(e.target.files[0]);
+  if (e.target.files[0]) { setPhoto(e.target.files[0]); updateUrl(); }
   e.target.value = '';
 };
 
@@ -127,7 +156,7 @@ function build() {
   try {
     result = studio.build(params,settings);
     $('stats').textContent = result.height.toFixed(1)+' m tall · '+result.triangles.toLocaleString()+' tree triangles';
-    history.replaceState(null,'','?species='+key+'&seed='+settings.seed);
+    updateUrl();
   } catch (e) {
     result = null;
     console.error(e);
@@ -163,13 +192,13 @@ function slider(section, obj, prop, label, min, max, step, value, callback) {
 function controls(data) {
   const p = params, saved = data.params || {};
   $('growth').replaceChildren();
-  settings.age = key === 'banana' ? 5 : key === 'bamboo' ? 12 : 45;
+  settings.age = ({areca:25,fern:8,papaya:5,bamboo:12,coffee:12,banana:5,tea:12})[key] ?? 45;
   slider('growth',settings,'age','Age in years',1,key==='banana'?10:100,1,data.age,queue);
   function add(prop,label,min,max,step=.01,leaf=false) {
     slider('growth',leaf ? p.leaf : p,prop,label,min,max,step,(leaf?saved.leaf:saved)?.[prop],queue);
   }
   if (p.form === 'palm') {
-    add('palmHeight','Mature height',1,35,.1);
+    add('palmHeight','Mature height',.05,35,.05);
     add('palmRadius','Stem radius',.05,.55,.005);
     add('lean','Lean angle',0,40,1);
   } else if (p.form === 'bamboo') {
@@ -178,7 +207,7 @@ function controls(data) {
     add('culmArch','Arch',0,1);
   } else {
     add('thickness','Branch thickness',.4,2.5);
-    add('branchAngle','Branch angle',10,85,1);
+    add('branchAngle','Branch angle',5,100,1);
     add('irregularity','Irregularity',0,1);
     add('leafAge','Leafy seasons',1,8,1,true);
   }
@@ -204,8 +233,9 @@ function select(name,data={}) {
   const changed = key !== name;
   key = name;
   params = speciesDefaults(key);
+  $('picker').value = key;
   // Keep sprays further down the sunlit side branches of mature broadleaf trees.
-  if (!params.form) {
+  if (benchmarks.includes(key) && !params.form) {
     params.leaf.leafAge = Math.min(8,params.leaf.leafAge+2);
     params.leaf.density = 1.35;
     params.leaf.size *= 1.15;
@@ -215,20 +245,55 @@ function select(name,data={}) {
   const i = names.indexOf(key);
   [$('name').textContent,$('latin').textContent] = species[key];
   $('number').textContent = (i+1)+' / '+names.length;
-  Array.from($('species').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-  if (changed) setPhoto();
+  if (cards.get(key).hidden) {
+    $('search').value = '';
+    filterLibrary();
+  }
+  for (const [name,button] of cards) button.setAttribute('aria-pressed',String(name===key));
+  revealSelection();
+  if (changed || data.reference) chooseReference(data.reference);
   seed(data.seed);
   controls(data);
   queue();
 }
+for (const name of [...names].sort((a,b)=>species[a][0].localeCompare(species[b][0]))) {
+  $('picker').add(new Option(species[name][0],name));
+}
+$('picker').onchange = e => select(e.target.value);
+const cards = new Map();
+function revealSelection() {
+  const card = cards.get(key), grid = $('species');
+  if (!card || card.hidden) return;
+  if (card.offsetTop < grid.scrollTop || card.offsetTop+card.offsetHeight > grid.scrollTop+grid.clientHeight)
+    grid.scrollTop = card.offsetTop - (grid.clientHeight-card.offsetHeight)/2;
+}
+function filterLibrary() {
+  const q = $('search').value.trim().toLowerCase();
+  let count = 0;
+  for (const [name,card] of cards) {
+    card.hidden = !card.title.toLowerCase().includes(q) && !name.includes(q);
+    if (!card.hidden) count++;
+  }
+  if (q) $('species').scrollTop = 0;
+  else revealSelection();
+  $('matches').textContent = count ? count+' / '+names.length : 'No matches';
+}
+$('search').oninput = filterLibrary;
 for (const name of names) {
   const button = document.createElement('button'), img = new Image();
+  cards.set(name, button);
+  button.title = species[name].join(' · ');
+  button.setAttribute('aria-label',species[name][0]);
   img.alt = '';
-  if (manifest[name]) img.src = './references/'+manifest[name].file;
-  button.append(img,species[name][0]);
+  img.loading = 'lazy';
+  if (manifest[name]) img.src = './references/thumbs/'+manifest[name].file;
+  const label = document.createElement('span');
+  label.textContent = name === 'saraca' ? 'Saraca' : species[name][0].replace(/ \(.*\)$/, '');
+  button.append(img,label);
   button.onclick = () => select(name);
   $('species').append(button);
 }
+filterLibrary();
 $('previous').onclick = () => select(names[(names.indexOf(key)+names.length-1)%names.length]);
 $('next').onclick = () => select(names[(names.indexOf(key)+1)%names.length]);
 $('reset').onclick = () => select(key);
@@ -240,7 +305,9 @@ for (const id of ['light','cinema','floor','wind']) $(id).onchange = e => {
 };
 for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => {
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed',String(b===button));
-  studio.frame(button.dataset.view);
+  view = button.dataset.view;
+  studio.frame(view);
+  updateUrl();
 };
 $('orbit').onclick = e => {
   const on = e.target.getAttribute('aria-pressed') !== 'true';
@@ -275,13 +342,30 @@ function download(blob,ext) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+for (const button of document.querySelectorAll('[data-export]')) {
+  button.onclick = () => locked(async () => {
+    $('exports').hidePopover();
+    if (!result) build();
+    if (!result) return;
+    const format = button.dataset.export;
+    $('busy').textContent = 'Preparing export…';
+    $('busy').hidden = false;
+    try {
+      const blob = await studio.exportAsset(format, key+'-'+settings.seed);
+      download(blob, {glb:'glb', ground:'ground.glb', obj:'obj.zip', textures:'textures.zip'}[format]);
+    } finally {
+      $('busy').hidden = true;
+    }
+  });
+}
 $('render').onclick = () => locked(async () => {
+  $('exports').hidePopover();
   if (!result) build();
   if (result) download(await studio.still(),'png');
 });
 $('save').onclick = () => {
   const {age,seed,...lab} = settings;
-  const data = {species:key,age,seed,season:'summer',params,lab};
+  const data = {species:key,age,seed,season:'summer',params,lab,reference:activePhoto?.id};
   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'json');
 };
 $('load').onclick = () => $('file').click();
@@ -293,6 +377,16 @@ $('file').onchange = async e => {
     const data = JSON.parse(await file.text());
     if (!names.includes(data.species)) throw Error();
     select(data.species,data);
-  } catch { message('Choose a JSON preset for a benchmark species.'); }
+  } catch { message('Choose a JSON preset for a supported tree.'); }
 };
-select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234)});
+select(names.includes(query.get('species')) ? query.get('species') : names[0],{seed:Number(query.get('seed') ?? 1234),reference:query.get('ref')});
+for (const button of document.querySelectorAll('[data-view]')) {
+  if (button.dataset.view === query.get('view')) button.click();
+}
+function updateUrl() {
+  const url = new URL(location.href);
+  url.search = new URLSearchParams({species:key,seed:settings.seed});
+  if (activePhoto && photos.length>1) url.searchParams.set('ref',activePhoto.id);
+  if (view !== 'Front') url.searchParams.set('view',view);
+  history.replaceState(null,'',url);
+}

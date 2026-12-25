@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { lod, tree } from './helpers.mjs';
+import { SPECIES_LIST, lod, tree } from './helpers.mjs';
 import { cinematicLeaves } from '../src/cinematic-leaves.js';
 
-test('cinematic foliage is bounded, indexed and finite on every benchmark', () => {
-  for (const key of ['mango', 'banyan', 'tamarind', 'raintree', 'neem', 'bamboo', 'teak', 'coconut', 'palmyra', 'banana']) {
+test('cinematic foliage is bounded, indexed and finite on every Lab preset', () => {
+  for (const key of SPECIES_LIST) {
     const mesh = lod(key, 0);
     const { geometry, material, dispose } = cinematicLeaves(mesh, tree(key).p, 1234);
     assert.equal(material.side, THREE.DoubleSide);
@@ -44,4 +44,32 @@ test('detail is deterministic, attached at the stem and independent of its sourc
   b.dispose();
   assert.equal(cinematicLeaves(mesh, { ...p, showLeaves: false }, 1), null);
   assert.equal(cinematicLeaves({}, p, 1), null);
+});
+
+test('folded sprays follow the original stem, shade both faces and respect triangle counts', async () => {
+  const { meshTree, detailFromQuality } = await import('../src/mesher.js');
+  for (const key of ['bamboo', 'cypress', 'pine', 'kapok', 'bael', 'tamarind']) {
+    const { sk, p } = tree(key);
+    const build = opts => meshTree(sk, p, detailFromQuality(1), { seed: 1, ...opts });
+    const plain = build({}), folded = build({ foldLeaves: true });
+    const { position, wind } = folded.leaves.attributes;
+    assert.equal(position.count, plain.leafCount * 9, key);
+    assert.equal(folded.leaves.index.count, plain.leafCount * 24, key);
+    assert.equal(build({ foldLeaves: true, countOnly: true }).tris, folded.tris);
+    const read = (i, attr = position) => new THREE.Vector3().fromBufferAttribute(attr, i);
+    for (let i = 0; i < folded.leafCount; i += 19) {
+      const j = i * 9, k = i * 4;
+      const stem = read(k, plain.leaves.attributes.position).lerp(read(k+1, plain.leaves.attributes.position), .5);
+      assert.ok(stem.distanceTo(read(j+4)) < 1e-5, key);
+      assert.equal(wind.getZ(j+4), 0);
+      assert.ok(read(j+6).distanceTo(read(j+4).lerp(read(j+7), .5)) > 1e-5);
+    }
+    if (p.leaf.type !== 'broad') continue;
+    const detail = cinematicLeaves(folded, p, 1, new THREE.Vector3(0,5,8));
+    assert.ok(detail.geometry.attributes.position.array.every(Number.isFinite));
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+    detail.material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /!gl_FrontFacing/);
+    detail.dispose();
+  }
 });

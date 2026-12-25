@@ -1,0 +1,3866 @@
+[
+  {
+    "preset": "acacia",
+    "taxon": "Vachellia tortilis",
+    "photo": "acacia/acacia-1.jpg",
+    "outline": "acacia/acacia-1.svg",
+    "width": 960,
+    "height": 443,
+    "points": [
+      [
+        0.442,
+        0.26019
+      ],
+      [
+        0.38246,
+        0.28212
+      ],
+      [
+        0.35112,
+        0.3605
+      ],
+      [
+        0.31346,
+        0.36677
+      ],
+      [
+        0.30092,
+        0.38246
+      ],
+      [
+        0.30092,
+        0.41381
+      ],
+      [
+        0.26958,
+        0.42319
+      ],
+      [
+        0.23196,
+        0.46396
+      ],
+      [
+        0.22885,
+        0.48277
+      ],
+      [
+        0.2445,
+        0.50158
+      ],
+      [
+        0.279,
+        0.51412
+      ],
+      [
+        0.31662,
+        0.50158
+      ],
+      [
+        0.34796,
+        0.52038
+      ],
+      [
+        0.40754,
+        0.49531
+      ],
+      [
+        0.45769,
+        0.50785
+      ],
+      [
+        0.48277,
+        0.54858
+      ],
+      [
+        0.51096,
+        0.69908
+      ],
+      [
+        0.52665,
+        0.69908
+      ],
+      [
+        0.51096,
+        0.64262
+      ],
+      [
+        0.52038,
+        0.56112
+      ],
+      [
+        0.53292,
+        0.558
+      ],
+      [
+        0.51412,
+        0.53604
+      ],
+      [
+        0.52038,
+        0.42635
+      ],
+      [
+        0.57054,
+        0.37304
+      ],
+      [
+        0.6395,
+        0.35112
+      ],
+      [
+        0.67085,
+        0.30092
+      ],
+      [
+        0.63008,
+        0.30092
+      ],
+      [
+        0.60815,
+        0.27273
+      ],
+      [
+        0.50158,
+        0.27585
+      ],
+      [
+        0.49215,
+        0.26331
+      ]
+    ],
+    "method": "U2NetP",
+    "title": "Acacia (Vachellia tortilis), parque nacional de Amboseli, Kenia, 2024-05-22, DD 98.jpg",
+    "author": "Diego Delso",
+    "source": "https://commons.wikimedia.org/wiki/File:Acacia_(Vachellia_tortilis),_parque_nacional_de_Amboseli,_Kenia,_2024-05-22,_DD_98.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "acacia",
+    "taxon": "Vachellia tortilis",
+    "photo": "acacia/acacia-2.jpg",
+    "outline": "acacia/acacia-2.svg",
+    "width": 960,
+    "height": 640,
+    "points": [
+      [
+        0.17554,
+        0.23823
+      ],
+      [
+        0.163,
+        0.28527
+      ],
+      [
+        0.12538,
+        0.29781
+      ],
+      [
+        0.12538,
+        0.31346
+      ],
+      [
+        0.14735,
+        0.33227
+      ],
+      [
+        0.14735,
+        0.36365
+      ],
+      [
+        0.163,
+        0.37931
+      ],
+      [
+        0.18181,
+        0.37931
+      ],
+      [
+        0.24138,
+        0.35423
+      ],
+      [
+        0.27273,
+        0.35423
+      ],
+      [
+        0.34796,
+        0.395
+      ],
+      [
+        0.38246,
+        0.42946
+      ],
+      [
+        0.50469,
+        0.61127
+      ],
+      [
+        0.5235,
+        0.81504
+      ],
+      [
+        0.53604,
+        0.84638
+      ],
+      [
+        0.56112,
+        0.84954
+      ],
+      [
+        0.57054,
+        0.83073
+      ],
+      [
+        0.54546,
+        0.74608
+      ],
+      [
+        0.54546,
+        0.68338
+      ],
+      [
+        0.59246,
+        0.52977
+      ],
+      [
+        0.63008,
+        0.46708
+      ],
+      [
+        0.6395,
+        0.40127
+      ],
+      [
+        0.71788,
+        0.35112
+      ],
+      [
+        0.79938,
+        0.33858
+      ],
+      [
+        0.8025,
+        0.30092
+      ],
+      [
+        0.75235,
+        0.27273
+      ],
+      [
+        0.70846,
+        0.28212
+      ],
+      [
+        0.69592,
+        0.26646
+      ],
+      [
+        0.64888,
+        0.26646
+      ],
+      [
+        0.63635,
+        0.20377
+      ],
+      [
+        0.52038,
+        0.16927
+      ],
+      [
+        0.43888,
+        0.17242
+      ],
+      [
+        0.40754,
+        0.18808
+      ],
+      [
+        0.3605,
+        0.18496
+      ],
+      [
+        0.32288,
+        0.21942
+      ],
+      [
+        0.28838,
+        0.23196
+      ]
+    ],
+    "method": "U2NetP",
+    "title": "Acacia (Vachellia tortilis), parque nacional Serengueti, Tanzania, 2024-05-26, DD 26.jpg",
+    "author": "Diego Delso",
+    "source": "https://commons.wikimedia.org/wiki/File:Acacia_(Vachellia_tortilis),_parque_nacional_Serengueti,_Tanzania,_2024-05-26,_DD_26.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "amaltas",
+    "taxon": "Cassia fistula",
+    "photo": "amaltas/amaltas-1.jpg",
+    "outline": "amaltas/amaltas-1.svg",
+    "width": 960,
+    "height": 1440,
+    "points": [
+      [
+        0.37895,
+        0.99296
+      ],
+      [
+        0.37895,
+        0.80986
+      ],
+      [
+        0.2,
+        0.73239
+      ],
+      [
+        0.18947,
+        0.57042
+      ],
+      [
+        0.03158,
+        0.42958
+      ],
+      [
+        0.14737,
+        0.29577
+      ],
+      [
+        0.17895,
+        0.12676
+      ],
+      [
+        0.41053,
+        0.08451
+      ],
+      [
+        0.55789,
+        0.16197
+      ],
+      [
+        0.56842,
+        0.27465
+      ],
+      [
+        0.83158,
+        0.19014
+      ],
+      [
+        0.96842,
+        0.28873
+      ],
+      [
+        0.91579,
+        0.61972
+      ],
+      [
+        0.68421,
+        0.65493
+      ],
+      [
+        0.43158,
+        0.80986
+      ],
+      [
+        0.42105,
+        0.99296
+      ]
+    ],
+    "method": "manual",
+    "title": "Golden Shower Tree at Purbachal Biodiversity Area 06.jpg",
+    "author": "© Yahya / Wikimedia Commons",
+    "source": "https://commons.wikimedia.org/wiki/File:Golden_Shower_Tree_at_Purbachal_Biodiversity_Area_06.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "ashoka",
+    "taxon": "Monoon longifolium",
+    "photo": "ashoka/ashoka-1.jpg",
+    "outline": "ashoka/ashoka-1.svg",
+    "width": 960,
+    "height": 1707,
+    "points": [
+      [
+        0.425,
+        0.9507
+      ],
+      [
+        0.425,
+        0.78169
+      ],
+      [
+        0.3125,
+        0.72535
+      ],
+      [
+        0.25,
+        0.56338
+      ],
+      [
+        0.2875,
+        0.47887
+      ],
+      [
+        0.25,
+        0.33803
+      ],
+      [
+        0.325,
+        0.11972
+      ],
+      [
+        0.425,
+        0.01408
+      ],
+      [
+        0.55,
+        0.0493
+      ],
+      [
+        0.6375,
+        0.30282
+      ],
+      [
+        0.6125,
+        0.44366
+      ],
+      [
+        0.675,
+        0.6338
+      ],
+      [
+        0.575,
+        0.78873
+      ],
+      [
+        0.4875,
+        0.78169
+      ],
+      [
+        0.475,
+        0.9507
+      ]
+    ],
+    "method": "manual",
+    "title": "Asopalav or Ashoka Tree.jpg",
+    "author": "Ravishete2001",
+    "source": "https://commons.wikimedia.org/wiki/File:Asopalav_or_Ashoka_Tree.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "babool",
+    "taxon": "Vachellia nilotica",
+    "photo": "babool/babool-1.jpg",
+    "outline": "babool/babool-1.svg",
+    "width": 960,
+    "height": 638,
+    "points": [
+      [
+        0.14045,
+        0.76271
+      ],
+      [
+        0.14045,
+        0.70339
+      ],
+      [
+        0.03371,
+        0.69492
+      ],
+      [
+        0.00562,
+        0.61864
+      ],
+      [
+        0.04494,
+        0.5339
+      ],
+      [
+        0.1236,
+        0.47458
+      ],
+      [
+        0.20225,
+        0.48305
+      ],
+      [
+        0.25843,
+        0.55085
+      ],
+      [
+        0.27528,
+        0.66949
+      ],
+      [
+        0.16292,
+        0.71186
+      ],
+      [
+        0.1573,
+        0.76271
+      ]
+    ],
+    "method": "manual",
+    "title": "Vachellia nilotica, Village Behlolpur, Punjab, India.JPG",
+    "author": "Harvinder Chandigarh",
+    "source": "https://commons.wikimedia.org/wiki/File:Vachellia_nilotica,_Village_Behlolpur,_Punjab,_India.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "babool",
+    "taxon": "Vachellia nilotica",
+    "photo": "babool/babool-2.jpg",
+    "outline": "babool/babool-2.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.48315,
+        0.91045
+      ],
+      [
+        0.48315,
+        0.79851
+      ],
+      [
+        0.28652,
+        0.80597
+      ],
+      [
+        0.20225,
+        0.6791
+      ],
+      [
+        0.15169,
+        0.42537
+      ],
+      [
+        0.16854,
+        0.30597
+      ],
+      [
+        0.28652,
+        0.17164
+      ],
+      [
+        0.5,
+        0.10448
+      ],
+      [
+        0.72472,
+        0.1791
+      ],
+      [
+        0.87079,
+        0.39552
+      ],
+      [
+        0.7809,
+        0.54478
+      ],
+      [
+        0.67978,
+        0.55224
+      ],
+      [
+        0.73596,
+        0.75373
+      ],
+      [
+        0.51124,
+        0.79104
+      ],
+      [
+        0.51124,
+        0.91045
+      ]
+    ],
+    "method": "manual",
+    "title": "Babul-tree-1.jpg",
+    "author": "Unknown author Unknown author",
+    "source": "https://commons.wikimedia.org/wiki/File:Babul-tree-1.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "banyan",
+    "taxon": "Ficus benghalensis",
+    "photo": "banyan/banyan-1.jpg",
+    "outline": "banyan/banyan-1.svg",
+    "width": 960,
+    "height": 645,
+    "points": [
+      [
+        0.3764,
+        0.95833
+      ],
+      [
+        0.39888,
+        0.53333
+      ],
+      [
+        0.26404,
+        0.625
+      ],
+      [
+        0.1236,
+        0.55833
+      ],
+      [
+        0.03933,
+        0.35
+      ],
+      [
+        0.09551,
+        0.2
+      ],
+      [
+        0.2809,
+        0.175
+      ],
+      [
+        0.38764,
+        0.05
+      ],
+      [
+        0.55618,
+        0.04167
+      ],
+      [
+        0.6236,
+        0.15833
+      ],
+      [
+        0.75843,
+        0.19167
+      ],
+      [
+        0.82584,
+        0.35833
+      ],
+      [
+        0.94944,
+        0.425
+      ],
+      [
+        0.74157,
+        0.65833
+      ],
+      [
+        0.58989,
+        0.6
+      ],
+      [
+        0.6236,
+        0.95
+      ],
+      [
+        0.57865,
+        0.925
+      ],
+      [
+        0.52809,
+        0.575
+      ],
+      [
+        0.47753,
+        0.53333
+      ],
+      [
+        0.52247,
+        0.95
+      ]
+    ],
+    "method": "manual",
+    "title": "Roadside Banyan tree (Ficus benghalensis) at Kothavalasa.jpg",
+    "author": "Adityamadhav83",
+    "source": "https://commons.wikimedia.org/wiki/File:Roadside_Banyan_tree_(Ficus_benghalensis)_at_Kothavalasa.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "banyan",
+    "taxon": "Ficus benghalensis",
+    "photo": "banyan/banyan-2.jpg",
+    "outline": "banyan/banyan-2.svg",
+    "width": 960,
+    "height": 745,
+    "points": [
+      [
+        0.49438,
+        0.84058
+      ],
+      [
+        0.47753,
+        0.62319
+      ],
+      [
+        0.35393,
+        0.57246
+      ],
+      [
+        0.30899,
+        0.63768
+      ],
+      [
+        0.28652,
+        0.84783
+      ],
+      [
+        0.25843,
+        0.81884
+      ],
+      [
+        0.25843,
+        0.62319
+      ],
+      [
+        0.10112,
+        0.61594
+      ],
+      [
+        0.01124,
+        0.5
+      ],
+      [
+        0.08427,
+        0.34783
+      ],
+      [
+        0.23596,
+        0.21739
+      ],
+      [
+        0.44382,
+        0.0942
+      ],
+      [
+        0.60112,
+        0.05797
+      ],
+      [
+        0.75281,
+        0.14493
+      ],
+      [
+        0.91573,
+        0.34058
+      ],
+      [
+        0.84831,
+        0.42754
+      ],
+      [
+        0.98315,
+        0.55797
+      ],
+      [
+        0.88764,
+        0.65942
+      ],
+      [
+        0.66854,
+        0.65217
+      ],
+      [
+        0.59551,
+        0.5942
+      ],
+      [
+        0.57303,
+        0.84783
+      ]
+    ],
+    "method": "manual",
+    "title": "Banyan tree (Ficus benghalensis) spotted near Garida.jpg",
+    "author": "Adityamadhav83",
+    "source": "https://commons.wikimedia.org/wiki/File:Banyan_tree_(Ficus_benghalensis)_spotted_near_Garida.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "birch",
+    "taxon": "Betula pendula",
+    "photo": "birch/birch-1.jpg",
+    "outline": "birch/birch-1.svg",
+    "width": 750,
+    "height": 1000,
+    "points": [
+      [
+        0.40566,
+        0.93662
+      ],
+      [
+        0.4434,
+        0.59859
+      ],
+      [
+        0.22642,
+        0.62676
+      ],
+      [
+        0.10377,
+        0.49296
+      ],
+      [
+        0.16038,
+        0.26056
+      ],
+      [
+        0.30189,
+        0.22535
+      ],
+      [
+        0.40566,
+        0.09155
+      ],
+      [
+        0.62264,
+        0.11972
+      ],
+      [
+        0.69811,
+        0.33099
+      ],
+      [
+        0.85849,
+        0.47183
+      ],
+      [
+        0.84906,
+        0.61972
+      ],
+      [
+        0.5,
+        0.59155
+      ],
+      [
+        0.43396,
+        0.93662
+      ]
+    ],
+    "method": "manual",
+    "title": "Betula pendula winter.jpg",
+    "author": "Maplan",
+    "source": "https://commons.wikimedia.org/wiki/File:Betula_pendula_winter.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "preset": "birch",
+    "taxon": "Betula pendula",
+    "photo": "birch/birch-2.jpg",
+    "outline": "birch/birch-2.svg",
+    "width": 960,
+    "height": 1148,
+    "points": [
+      [
+        0.46218,
+        0.91549
+      ],
+      [
+        0.42017,
+        0.84507
+      ],
+      [
+        0.29412,
+        0.8169
+      ],
+      [
+        0.12605,
+        0.66197
+      ],
+      [
+        0.17647,
+        0.48592
+      ],
+      [
+        0.2605,
+        0.38028
+      ],
+      [
+        0.2605,
+        0.23239
+      ],
+      [
+        0.57143,
+        0.14085
+      ],
+      [
+        0.78992,
+        0.26761
+      ],
+      [
+        0.83193,
+        0.56338
+      ],
+      [
+        0.7395,
+        0.71127
+      ],
+      [
+        0.55462,
+        0.83803
+      ],
+      [
+        0.5042,
+        0.85915
+      ],
+      [
+        0.48739,
+        0.91549
+      ]
+    ],
+    "method": "manual",
+    "title": "Solitaire berk (Betula) in een prachtig landschap. Locatie, natuurgebied Delleboersterheide – Catspoele 03.jpg",
+    "author": "Dominicus Johannes Bergsma",
+    "source": "https://commons.wikimedia.org/wiki/File:Solitaire_berk_(Betula)_in_een_prachtig_landschap._Locatie,_natuurgebied_Delleboersterheide_%E2%80%93_Catspoele_03.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "cherry",
+    "taxon": "Prunus serrulata",
+    "photo": "cherry/cherry-1.jpg",
+    "outline": "cherry/cherry-1.svg",
+    "width": 960,
+    "height": 656,
+    "points": [
+      [
+        0.44944,
+        0.90984
+      ],
+      [
+        0.44382,
+        0.81967
+      ],
+      [
+        0.27528,
+        0.91803
+      ],
+      [
+        0.11798,
+        0.84426
+      ],
+      [
+        0.05618,
+        0.65574
+      ],
+      [
+        0.13483,
+        0.4918
+      ],
+      [
+        0.1236,
+        0.36066
+      ],
+      [
+        0.24157,
+        0.2377
+      ],
+      [
+        0.35393,
+        0.04098
+      ],
+      [
+        0.48876,
+        0.07377
+      ],
+      [
+        0.6573,
+        0.19672
+      ],
+      [
+        0.7809,
+        0.34426
+      ],
+      [
+        0.8427,
+        0.54918
+      ],
+      [
+        0.81461,
+        0.81148
+      ],
+      [
+        0.70225,
+        0.86066
+      ],
+      [
+        0.52809,
+        0.78689
+      ],
+      [
+        0.48876,
+        0.82787
+      ],
+      [
+        0.48315,
+        0.90984
+      ]
+    ],
+    "method": "manual",
+    "title": "Cerisier du Japon Prunus serrulata.jpg",
+    "author": "Photo: Myrabella / Wikimedia Commons",
+    "source": "https://commons.wikimedia.org/wiki/File:Cerisier_du_Japon_Prunus_serrulata.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "chir",
+    "taxon": "Pinus roxburghii",
+    "photo": "chir/chir-1.jpg",
+    "outline": "chir/chir-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.46226,
+        0.79577
+      ],
+      [
+        0.4717,
+        0.57746
+      ],
+      [
+        0.29245,
+        0.52817
+      ],
+      [
+        0.30189,
+        0.33099
+      ],
+      [
+        0.37736,
+        0.14789
+      ],
+      [
+        0.5,
+        0.02113
+      ],
+      [
+        0.60377,
+        0.20423
+      ],
+      [
+        0.66981,
+        0.39437
+      ],
+      [
+        0.64151,
+        0.49296
+      ],
+      [
+        0.5,
+        0.57746
+      ],
+      [
+        0.49057,
+        0.79577
+      ]
+    ],
+    "method": "manual",
+    "title": "Pinus roxburghii tree (27).jpg",
+    "author": "Ben Costamagna",
+    "source": "https://commons.wikimedia.org/wiki/File:Pinus_roxburghii_tree_(27).jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "copperpod",
+    "taxon": "Peltophorum pterocarpum",
+    "photo": "copperpod/copperpod-1.jpg",
+    "outline": "copperpod/copperpod-1.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.47753,
+        0.85821
+      ],
+      [
+        0.47191,
+        0.76866
+      ],
+      [
+        0.21348,
+        0.76866
+      ],
+      [
+        0.19663,
+        0.61194
+      ],
+      [
+        0.26404,
+        0.46269
+      ],
+      [
+        0.39888,
+        0.34328
+      ],
+      [
+        0.54494,
+        0.26866
+      ],
+      [
+        0.64607,
+        0.31343
+      ],
+      [
+        0.69101,
+        0.40299
+      ],
+      [
+        0.82584,
+        0.55224
+      ],
+      [
+        0.77528,
+        0.62687
+      ],
+      [
+        0.62921,
+        0.66418
+      ],
+      [
+        0.51124,
+        0.77612
+      ],
+      [
+        0.51124,
+        0.86567
+      ]
+    ],
+    "method": "manual",
+    "title": "Peltophorum-pterocarpum-SF25313-01.jpg",
+    "author": "Steve Fitzgerald",
+    "source": "https://commons.wikimedia.org/wiki/File:Peltophorum-pterocarpum-SF25313-01.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "cypress",
+    "taxon": "Cupressus sempervirens",
+    "photo": "cypress/cypress-1.jpg",
+    "outline": "cypress/cypress-1.svg",
+    "width": 960,
+    "height": 1320,
+    "points": [
+      [
+        0.43689,
+        0.93662
+      ],
+      [
+        0.43689,
+        0.72535
+      ],
+      [
+        0.25243,
+        0.64789
+      ],
+      [
+        0.26214,
+        0.48592
+      ],
+      [
+        0.35922,
+        0.27465
+      ],
+      [
+        0.38835,
+        0.10563
+      ],
+      [
+        0.46602,
+        0.01408
+      ],
+      [
+        0.53398,
+        0.06338
+      ],
+      [
+        0.64078,
+        0.29577
+      ],
+      [
+        0.70874,
+        0.58451
+      ],
+      [
+        0.63107,
+        0.70423
+      ],
+      [
+        0.49515,
+        0.72535
+      ],
+      [
+        0.48544,
+        0.93662
+      ]
+    ],
+    "method": "manual",
+    "title": "Abbazia di Sant'Andrea (Borzone, Borzonasca) - cipresso 2022-06-09.jpg",
+    "author": "Parma1983",
+    "source": "https://commons.wikimedia.org/wiki/File:Abbazia_di_Sant%27Andrea_(Borzone,_Borzonasca)_-_cipresso_2022-06-09.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "date",
+    "taxon": "Phoenix dactylifera",
+    "photo": "date/date-1.jpg",
+    "outline": "date/date-1.svg",
+    "width": 960,
+    "height": 1168,
+    "points": [
+      [
+        0.47009,
+        0.82394
+      ],
+      [
+        0.47009,
+        0.54225
+      ],
+      [
+        0.11111,
+        0.58451
+      ],
+      [
+        0.24786,
+        0.47183
+      ],
+      [
+        0.03419,
+        0.41549
+      ],
+      [
+        0.38462,
+        0.37324
+      ],
+      [
+        0.16239,
+        0.21127
+      ],
+      [
+        0.23932,
+        0.1338
+      ],
+      [
+        0.39316,
+        0.27465
+      ],
+      [
+        0.2906,
+        0.07746
+      ],
+      [
+        0.42735,
+        0.1831
+      ],
+      [
+        0.45299,
+        0.0493
+      ],
+      [
+        0.52991,
+        0.21831
+      ],
+      [
+        0.65812,
+        0.07746
+      ],
+      [
+        0.64957,
+        0.23239
+      ],
+      [
+        0.83761,
+        0.12676
+      ],
+      [
+        0.7094,
+        0.28169
+      ],
+      [
+        0.87179,
+        0.24648
+      ],
+      [
+        0.64103,
+        0.39437
+      ],
+      [
+        0.94017,
+        0.45775
+      ],
+      [
+        0.78632,
+        0.45775
+      ],
+      [
+        0.88889,
+        0.59155
+      ],
+      [
+        0.53846,
+        0.52113
+      ],
+      [
+        0.52137,
+        0.83099
+      ]
+    ],
+    "method": "manual",
+    "title": "Date Palm at Dubai Creek.jpg",
+    "author": "Spdxb",
+    "source": "https://commons.wikimedia.org/wiki/File:Date_Palm_at_Dubai_Creek.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "deodar",
+    "taxon": "Cedrus deodara",
+    "photo": "deodar/deodar-1.jpg",
+    "outline": "deodar/deodar-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.5283,
+        0.9507
+      ],
+      [
+        0.50943,
+        0.77465
+      ],
+      [
+        0.26415,
+        0.80282
+      ],
+      [
+        0.33019,
+        0.59155
+      ],
+      [
+        0.27358,
+        0.58451
+      ],
+      [
+        0.39623,
+        0.42958
+      ],
+      [
+        0.36792,
+        0.26761
+      ],
+      [
+        0.4434,
+        0.17606
+      ],
+      [
+        0.50943,
+        0.06338
+      ],
+      [
+        0.59434,
+        0.21127
+      ],
+      [
+        0.67925,
+        0.28169
+      ],
+      [
+        0.62264,
+        0.32394
+      ],
+      [
+        0.75472,
+        0.58451
+      ],
+      [
+        0.66981,
+        0.57746
+      ],
+      [
+        0.78302,
+        0.76056
+      ],
+      [
+        0.56604,
+        0.78169
+      ],
+      [
+        0.5566,
+        0.9507
+      ]
+    ],
+    "method": "manual",
+    "title": "In the mountains, Deodhar trees.jpg",
+    "author": "Saket227",
+    "source": "https://commons.wikimedia.org/wiki/File:In_the_mountains,_Deodhar_trees.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "deodar",
+    "taxon": "Cedrus deodara",
+    "photo": "deodar/deodar-2.jpg",
+    "outline": "deodar/deodar-2.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.4717,
+        0.91549
+      ],
+      [
+        0.4717,
+        0.69014
+      ],
+      [
+        0.23585,
+        0.73239
+      ],
+      [
+        0.25472,
+        0.61268
+      ],
+      [
+        0.09434,
+        0.66197
+      ],
+      [
+        0.20755,
+        0.47183
+      ],
+      [
+        0.35849,
+        0.41549
+      ],
+      [
+        0.30189,
+        0.38732
+      ],
+      [
+        0.43396,
+        0.28169
+      ],
+      [
+        0.51887,
+        0.03521
+      ],
+      [
+        0.62264,
+        0.20423
+      ],
+      [
+        0.56604,
+        0.28169
+      ],
+      [
+        0.67925,
+        0.39437
+      ],
+      [
+        0.65094,
+        0.44366
+      ],
+      [
+        0.83962,
+        0.65493
+      ],
+      [
+        0.63208,
+        0.73239
+      ],
+      [
+        0.5,
+        0.69718
+      ],
+      [
+        0.5,
+        0.91549
+      ]
+    ],
+    "method": "manual",
+    "title": "Devdar tree most famous and hardest tree in Kashmir valley.jpg",
+    "author": "Altafali123",
+    "source": "https://commons.wikimedia.org/wiki/File:Devdar_tree_most_famous_and_hardest_tree_in_Kashmir_valley.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "preset": "eucalyptus",
+    "taxon": "Eucalyptus globulus",
+    "photo": "eucalyptus/eucalyptus-1.jpg",
+    "outline": "eucalyptus/eucalyptus-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.46226,
+        0.80986
+      ],
+      [
+        0.4717,
+        0.65493
+      ],
+      [
+        0.20755,
+        0.59155
+      ],
+      [
+        0.10377,
+        0.55634
+      ],
+      [
+        0.21698,
+        0.45775
+      ],
+      [
+        0.06604,
+        0.25352
+      ],
+      [
+        0.29245,
+        0.23239
+      ],
+      [
+        0.31132,
+        0.11972
+      ],
+      [
+        0.50943,
+        0.03521
+      ],
+      [
+        0.65094,
+        0.0493
+      ],
+      [
+        0.73585,
+        0.1831
+      ],
+      [
+        0.92453,
+        0.1338
+      ],
+      [
+        0.78302,
+        0.30282
+      ],
+      [
+        0.86792,
+        0.44366
+      ],
+      [
+        0.73585,
+        0.50704
+      ],
+      [
+        0.62264,
+        0.66901
+      ],
+      [
+        0.54717,
+        0.69014
+      ],
+      [
+        0.58491,
+        0.80986
+      ]
+    ],
+    "method": "manual",
+    "title": "Blue Gum tree in Havelock North Village Green.jpg",
+    "author": "Jakob (TheLoyalOrder)",
+    "source": "https://commons.wikimedia.org/wiki/File:Blue_Gum_tree_in_Havelock_North_Village_Green.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "ficus",
+    "taxon": "Ficus benjamina",
+    "photo": "ficus/ficus-1.jpg",
+    "outline": "ficus/ficus-1.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.41573,
+        0.76866
+      ],
+      [
+        0.41573,
+        0.72388
+      ],
+      [
+        0.20787,
+        0.73881
+      ],
+      [
+        0.1573,
+        0.64179
+      ],
+      [
+        0.19101,
+        0.54478
+      ],
+      [
+        0.26404,
+        0.5
+      ],
+      [
+        0.30337,
+        0.36567
+      ],
+      [
+        0.4382,
+        0.32836
+      ],
+      [
+        0.59551,
+        0.35075
+      ],
+      [
+        0.75843,
+        0.45522
+      ],
+      [
+        0.80899,
+        0.6791
+      ],
+      [
+        0.73596,
+        0.75373
+      ],
+      [
+        0.45506,
+        0.72388
+      ],
+      [
+        0.44382,
+        0.77612
+      ]
+    ],
+    "method": "manual",
+    "title": "Starr 050516-1264 Ficus benjamina.jpg",
+    "author": "Forest & Kim Starr",
+    "source": "https://commons.wikimedia.org/wiki/File:Starr_050516-1264_Ficus_benjamina.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  {
+    "preset": "frangipani",
+    "taxon": "Plumeria rubra",
+    "photo": "frangipani/frangipani-1.jpg",
+    "outline": "frangipani/frangipani-1.svg",
+    "width": 960,
+    "height": 861,
+    "points": [
+      [
+        0.44304,
+        0.92958
+      ],
+      [
+        0.28481,
+        0.8662
+      ],
+      [
+        0.22785,
+        0.74648
+      ],
+      [
+        0.08228,
+        0.69014
+      ],
+      [
+        0.03797,
+        0.37324
+      ],
+      [
+        0.20253,
+        0.28873
+      ],
+      [
+        0.29747,
+        0.07042
+      ],
+      [
+        0.62025,
+        0.08451
+      ],
+      [
+        0.76582,
+        0.22535
+      ],
+      [
+        0.86709,
+        0.4507
+      ],
+      [
+        0.82278,
+        0.64085
+      ],
+      [
+        0.66456,
+        0.71127
+      ],
+      [
+        0.53165,
+        0.83803
+      ],
+      [
+        0.53165,
+        0.92958
+      ]
+    ],
+    "method": "manual",
+    "title": "Plumeria rubra tree spotted at Tellapur.jpg",
+    "author": "Adityamadhav83",
+    "source": "https://commons.wikimedia.org/wiki/File:Plumeria_rubra_tree_spotted_at_Tellapur.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "gulmohar",
+    "taxon": "Delonix regia",
+    "photo": "gulmohar/gulmohar-1.jpg",
+    "outline": "gulmohar/gulmohar-1.svg",
+    "width": 960,
+    "height": 640,
+    "points": [
+      [
+        0.4382,
+        0.89916
+      ],
+      [
+        0.45506,
+        0.78992
+      ],
+      [
+        0.3764,
+        0.65546
+      ],
+      [
+        0.05056,
+        0.60504
+      ],
+      [
+        0.03371,
+        0.47899
+      ],
+      [
+        0.15169,
+        0.33613
+      ],
+      [
+        0.33146,
+        0.2437
+      ],
+      [
+        0.57865,
+        0.21849
+      ],
+      [
+        0.76966,
+        0.30252
+      ],
+      [
+        0.94382,
+        0.40336
+      ],
+      [
+        0.97753,
+        0.56303
+      ],
+      [
+        0.61236,
+        0.59664
+      ],
+      [
+        0.51124,
+        0.77311
+      ],
+      [
+        0.52247,
+        0.89916
+      ]
+    ],
+    "method": "manual",
+    "title": "Tree in bloom.jpg",
+    "author": "David Davies",
+    "source": "https://commons.wikimedia.org/wiki/File:Tree_in_bloom.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "preset": "jamun",
+    "taxon": "Syzygium cumini",
+    "photo": "jamun/jamun-1.jpg",
+    "outline": "jamun/jamun-1.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.51685,
+        0.92537
+      ],
+      [
+        0.51124,
+        0.75373
+      ],
+      [
+        0.28652,
+        0.79104
+      ],
+      [
+        0.1236,
+        0.70896
+      ],
+      [
+        0.10112,
+        0.48507
+      ],
+      [
+        0.17416,
+        0.41791
+      ],
+      [
+        0.20225,
+        0.26866
+      ],
+      [
+        0.30337,
+        0.14179
+      ],
+      [
+        0.39888,
+        0.04478
+      ],
+      [
+        0.57303,
+        0.03731
+      ],
+      [
+        0.74157,
+        0.1194
+      ],
+      [
+        0.84831,
+        0.31343
+      ],
+      [
+        0.91011,
+        0.6194
+      ],
+      [
+        0.74157,
+        0.73881
+      ],
+      [
+        0.55618,
+        0.76866
+      ],
+      [
+        0.55056,
+        0.92537
+      ]
+    ],
+    "method": "manual",
+    "title": "Syzygium cumini tree Coonoor.jpg",
+    "author": "T. R. Shankar Raman",
+    "source": "https://commons.wikimedia.org/wiki/File:Syzygium_cumini_tree_Coonoor.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "jamun",
+    "taxon": "Syzygium cumini",
+    "photo": "jamun/jamun-2.jpg",
+    "outline": "jamun/jamun-2.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.47753,
+        0.88806
+      ],
+      [
+        0.46629,
+        0.71642
+      ],
+      [
+        0.31461,
+        0.71642
+      ],
+      [
+        0.09551,
+        0.62687
+      ],
+      [
+        0.06742,
+        0.47015
+      ],
+      [
+        0.16854,
+        0.25373
+      ],
+      [
+        0.23034,
+        0.08955
+      ],
+      [
+        0.39888,
+        0.05224
+      ],
+      [
+        0.52247,
+        0.01493
+      ],
+      [
+        0.68539,
+        0.0597
+      ],
+      [
+        0.82584,
+        0.35075
+      ],
+      [
+        0.85393,
+        0.52985
+      ],
+      [
+        0.73596,
+        0.70149
+      ],
+      [
+        0.51685,
+        0.70896
+      ],
+      [
+        0.52247,
+        0.89552
+      ]
+    ],
+    "method": "manual",
+    "title": "Syzygium cumini Tree 3.jpg",
+    "author": "mauroguanandi",
+    "source": "https://commons.wikimedia.org/wiki/File:Syzygium_cumini_Tree_3.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "preset": "khejri",
+    "taxon": "Prosopis cineraria",
+    "photo": "khejri/khejri-1.jpg",
+    "outline": "khejri/khejri-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.39623,
+        0.87324
+      ],
+      [
+        0.39623,
+        0.74648
+      ],
+      [
+        0.27358,
+        0.71127
+      ],
+      [
+        0.21698,
+        0.61268
+      ],
+      [
+        0.29245,
+        0.42958
+      ],
+      [
+        0.38679,
+        0.45775
+      ],
+      [
+        0.43396,
+        0.54225
+      ],
+      [
+        0.50943,
+        0.4507
+      ],
+      [
+        0.58491,
+        0.43662
+      ],
+      [
+        0.61321,
+        0.59155
+      ],
+      [
+        0.57547,
+        0.69718
+      ],
+      [
+        0.42453,
+        0.74648
+      ],
+      [
+        0.42453,
+        0.87324
+      ]
+    ],
+    "method": "manual",
+    "title": "Prosopis cineraria “Ghaf tree” and new moon in the desert of Abu Dhabi.jpg",
+    "author": "WorldInWonder",
+    "source": "https://commons.wikimedia.org/wiki/File:Prosopis_cineraria_%E2%80%9CGhaf_tree%E2%80%9D_and_new_moon_in_the_desert_of_Abu_Dhabi.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "mahua",
+    "taxon": "Madhuca longifolia",
+    "photo": "mahua/mahua-1.jpg",
+    "outline": "mahua/mahua-1.svg",
+    "width": 759,
+    "height": 266,
+    "points": [
+      [
+        0.45506,
+        0.69355
+      ],
+      [
+        0.44944,
+        0.64516
+      ],
+      [
+        0.35393,
+        0.62903
+      ],
+      [
+        0.36517,
+        0.51613
+      ],
+      [
+        0.39888,
+        0.3871
+      ],
+      [
+        0.44944,
+        0.33871
+      ],
+      [
+        0.5,
+        0.37097
+      ],
+      [
+        0.55056,
+        0.54839
+      ],
+      [
+        0.54494,
+        0.66129
+      ],
+      [
+        0.47191,
+        0.64516
+      ],
+      [
+        0.47191,
+        0.69355
+      ]
+    ],
+    "method": "manual",
+    "title": "Mahuwa trees in Chhattisgarh.jpg",
+    "author": "Nvvchar",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahuwa_trees_in_Chhattisgarh.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "mahua",
+    "taxon": "Madhuca longifolia",
+    "photo": "mahua/mahua-2.jpg",
+    "outline": "mahua/mahua-2.svg",
+    "width": 960,
+    "height": 768,
+    "points": [
+      [
+        0.41243,
+        0.78873
+      ],
+      [
+        0.40678,
+        0.67606
+      ],
+      [
+        0.18644,
+        0.6338
+      ],
+      [
+        0.15819,
+        0.52113
+      ],
+      [
+        0.24859,
+        0.39437
+      ],
+      [
+        0.19774,
+        0.19718
+      ],
+      [
+        0.32768,
+        0.0493
+      ],
+      [
+        0.46893,
+        0.04225
+      ],
+      [
+        0.61017,
+        0.11268
+      ],
+      [
+        0.74011,
+        0.28169
+      ],
+      [
+        0.65537,
+        0.3662
+      ],
+      [
+        0.72316,
+        0.47183
+      ],
+      [
+        0.46328,
+        0.66197
+      ],
+      [
+        0.44633,
+        0.78873
+      ]
+    ],
+    "method": "manual",
+    "title": "Mahua tree at Bagh Villas.jpg",
+    "author": "Nagarjun",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahua_tree_at_Bagh_Villas.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "preset": "mango",
+    "taxon": "Mangifera indica",
+    "photo": "mango/mango-1.jpg",
+    "outline": "mango/mango-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.48113,
+        0.6831
+      ],
+      [
+        0.4717,
+        0.53521
+      ],
+      [
+        0.25472,
+        0.50704
+      ],
+      [
+        0.16038,
+        0.4507
+      ],
+      [
+        0.12264,
+        0.28873
+      ],
+      [
+        0.24528,
+        0.1831
+      ],
+      [
+        0.41509,
+        0.16901
+      ],
+      [
+        0.54717,
+        0.16197
+      ],
+      [
+        0.73585,
+        0.23239
+      ],
+      [
+        0.88679,
+        0.37324
+      ],
+      [
+        0.86792,
+        0.5
+      ],
+      [
+        0.66038,
+        0.51408
+      ],
+      [
+        0.54717,
+        0.54225
+      ],
+      [
+        0.53774,
+        0.6831
+      ]
+    ],
+    "method": "manual",
+    "title": "HK 中環 Central 大館 Tai Kwun August mango tree 2022 Px3 02.jpg",
+    "author": "Nai Min Buyaut Liam",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E4%B8%AD%E7%92%B0_Central_%E5%A4%A7%E9%A4%A8_Tai_Kwun_August_mango_tree_2022_Px3_02.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "mango",
+    "taxon": "Mangifera indica",
+    "photo": "mango/mango-2.jpg",
+    "outline": "mango/mango-2.svg",
+    "width": 960,
+    "height": 1878,
+    "points": [
+      [
+        0.47945,
+        0.95775
+      ],
+      [
+        0.49315,
+        0.66901
+      ],
+      [
+        0.26027,
+        0.59859
+      ],
+      [
+        0.16438,
+        0.41549
+      ],
+      [
+        0.09589,
+        0.21831
+      ],
+      [
+        0.23288,
+        0.11972
+      ],
+      [
+        0.47945,
+        0.06338
+      ],
+      [
+        0.68493,
+        0.09155
+      ],
+      [
+        0.86301,
+        0.21127
+      ],
+      [
+        0.89041,
+        0.35915
+      ],
+      [
+        0.79452,
+        0.42958
+      ],
+      [
+        0.75342,
+        0.59155
+      ],
+      [
+        0.53425,
+        0.67606
+      ],
+      [
+        0.53425,
+        0.95775
+      ]
+    ],
+    "method": "manual",
+    "title": "Mango tree Kerala in full bloom.jpg",
+    "author": "Vinayaraj",
+    "source": "https://commons.wikimedia.org/wiki/File:Mango_tree_Kerala_in_full_bloom.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "mango",
+    "taxon": "Mangifera indica",
+    "photo": "mango/mango-3.jpg",
+    "outline": "mango/mango-3.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.38679,
+        0.59155
+      ],
+      [
+        0.38679,
+        0.56338
+      ],
+      [
+        0.19811,
+        0.53521
+      ],
+      [
+        0.21698,
+        0.44366
+      ],
+      [
+        0.31132,
+        0.39437
+      ],
+      [
+        0.41509,
+        0.38732
+      ],
+      [
+        0.5283,
+        0.42254
+      ],
+      [
+        0.60377,
+        0.52817
+      ],
+      [
+        0.51887,
+        0.56338
+      ],
+      [
+        0.41509,
+        0.56338
+      ],
+      [
+        0.41509,
+        0.59155
+      ]
+    ],
+    "method": "manual",
+    "title": "Stand-alone mango tree.jpg",
+    "author": "AJ.Adekunle",
+    "source": "https://commons.wikimedia.org/wiki/File:Stand-alone_mango_tree.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "maple",
+    "taxon": "Acer saccharum",
+    "photo": "maple/maple-1.jpg",
+    "outline": "maple/maple-1.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.44944,
+        0.91045
+      ],
+      [
+        0.4382,
+        0.82836
+      ],
+      [
+        0.12921,
+        0.83582
+      ],
+      [
+        0.1573,
+        0.68657
+      ],
+      [
+        0.05618,
+        0.47015
+      ],
+      [
+        0.23596,
+        0.23881
+      ],
+      [
+        0.3427,
+        0.08209
+      ],
+      [
+        0.46629,
+        0.0597
+      ],
+      [
+        0.62921,
+        0.1194
+      ],
+      [
+        0.72472,
+        0.29104
+      ],
+      [
+        0.85393,
+        0.31343
+      ],
+      [
+        0.93258,
+        0.46269
+      ],
+      [
+        0.82022,
+        0.71642
+      ],
+      [
+        0.70225,
+        0.8209
+      ],
+      [
+        0.51685,
+        0.81343
+      ],
+      [
+        0.5,
+        0.91045
+      ]
+    ],
+    "method": "manual",
+    "title": "Sugar Maple-Acer saccharum-Comfort Maple Conservation Area-Town of Pelham-Ontario-OHAR5725-20221023 (1).jpg",
+    "author": "Mhsheikholeslami",
+    "source": "https://commons.wikimedia.org/wiki/File:Sugar_Maple-Acer_saccharum-Comfort_Maple_Conservation_Area-Town_of_Pelham-Ontario-OHAR5725-20221023_(1).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "maple",
+    "taxon": "Acer saccharum",
+    "photo": "maple/maple-2.jpg",
+    "outline": "maple/maple-2.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.46226,
+        0.80986
+      ],
+      [
+        0.46226,
+        0.69718
+      ],
+      [
+        0.06604,
+        0.70423
+      ],
+      [
+        0.0283,
+        0.40141
+      ],
+      [
+        0.08491,
+        0.28169
+      ],
+      [
+        0.0566,
+        0.11972
+      ],
+      [
+        0.28302,
+        0.16901
+      ],
+      [
+        0.46226,
+        0.08451
+      ],
+      [
+        0.64151,
+        0.11268
+      ],
+      [
+        0.71698,
+        0.24648
+      ],
+      [
+        0.83019,
+        0.38028
+      ],
+      [
+        0.96226,
+        0.66197
+      ],
+      [
+        0.85849,
+        0.71127
+      ],
+      [
+        0.5,
+        0.69718
+      ],
+      [
+        0.5,
+        0.80986
+      ]
+    ],
+    "method": "manual",
+    "title": "A strikingly Yellow Sugar Maple tree in Guelph, Ontario.jpg",
+    "author": "Gogerr",
+    "source": "https://commons.wikimedia.org/wiki/File:A_strikingly_Yellow_Sugar_Maple_tree_in_Guelph,_Ontario.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "maple",
+    "taxon": "Acer saccharum",
+    "photo": "maple/maple-3.jpg",
+    "outline": "maple/maple-3.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.42453,
+        0.90845
+      ],
+      [
+        0.43396,
+        0.78873
+      ],
+      [
+        0.18868,
+        0.77465
+      ],
+      [
+        0.0283,
+        0.69718
+      ],
+      [
+        0.07547,
+        0.50704
+      ],
+      [
+        0.18868,
+        0.40141
+      ],
+      [
+        0.16038,
+        0.35211
+      ],
+      [
+        0.29245,
+        0.27465
+      ],
+      [
+        0.35849,
+        0.16197
+      ],
+      [
+        0.51887,
+        0.1338
+      ],
+      [
+        0.72642,
+        0.27465
+      ],
+      [
+        0.88679,
+        0.48592
+      ],
+      [
+        0.85849,
+        0.6831
+      ],
+      [
+        0.69811,
+        0.76761
+      ],
+      [
+        0.4717,
+        0.78169
+      ],
+      [
+        0.46226,
+        0.90845
+      ]
+    ],
+    "method": "manual",
+    "title": "Acer saccharum Tree - panoramio.jpg",
+    "author": "Corey Coyle",
+    "source": "https://commons.wikimedia.org/wiki/File:Acer_saccharum_Tree_-_panoramio.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  {
+    "preset": "olive",
+    "taxon": "Olea europaea",
+    "photo": "olive/olive-1.jpg",
+    "outline": "olive/olive-1.svg",
+    "width": 960,
+    "height": 834,
+    "points": [
+      [
+        0.27607,
+        0.8662
+      ],
+      [
+        0.37423,
+        0.66901
+      ],
+      [
+        0.14724,
+        0.65493
+      ],
+      [
+        0.1227,
+        0.4507
+      ],
+      [
+        0.15337,
+        0.27465
+      ],
+      [
+        0.29448,
+        0.19718
+      ],
+      [
+        0.47853,
+        0.09859
+      ],
+      [
+        0.67485,
+        0.1338
+      ],
+      [
+        0.85276,
+        0.3169
+      ],
+      [
+        0.91411,
+        0.57042
+      ],
+      [
+        0.74233,
+        0.6831
+      ],
+      [
+        0.55215,
+        0.66901
+      ],
+      [
+        0.57055,
+        0.80986
+      ],
+      [
+        0.66871,
+        0.8662
+      ]
+    ],
+    "method": "manual",
+    "title": "Lun olive tree 1600 years.jpg",
+    "author": "Palauenc05",
+    "source": "https://commons.wikimedia.org/wiki/File:Lun_olive_tree_1600_years.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "olive",
+    "taxon": "Olea europaea",
+    "photo": "olive/olive-2.jpg",
+    "outline": "olive/olive-2.svg",
+    "width": 960,
+    "height": 837,
+    "points": [
+      [
+        0.39877,
+        0.96479
+      ],
+      [
+        0.42945,
+        0.70423
+      ],
+      [
+        0.23313,
+        0.73944
+      ],
+      [
+        0.09202,
+        0.6338
+      ],
+      [
+        0.18405,
+        0.34507
+      ],
+      [
+        0.30675,
+        0.1831
+      ],
+      [
+        0.52147,
+        0.08451
+      ],
+      [
+        0.69325,
+        0.1338
+      ],
+      [
+        0.80982,
+        0.3169
+      ],
+      [
+        0.88344,
+        0.55634
+      ],
+      [
+        0.73006,
+        0.78169
+      ],
+      [
+        0.55828,
+        0.70423
+      ],
+      [
+        0.55215,
+        0.96479
+      ]
+    ],
+    "method": "manual",
+    "title": "Olive tree in a herb garden in Polis, Cyprus.jpg",
+    "author": "Michal Klajban",
+    "source": "https://commons.wikimedia.org/wiki/File:Olive_tree_in_a_herb_garden_in_Polis,_Cyprus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "palash",
+    "taxon": "Butea monosperma",
+    "photo": "palash/palash-1.jpg",
+    "outline": "palash/palash-1.svg",
+    "width": 960,
+    "height": 1135,
+    "points": [
+      [
+        0.425,
+        0.99296
+      ],
+      [
+        0.40833,
+        0.83099
+      ],
+      [
+        0.275,
+        0.6831
+      ],
+      [
+        0.075,
+        0.66197
+      ],
+      [
+        0.10833,
+        0.58451
+      ],
+      [
+        0.29167,
+        0.62676
+      ],
+      [
+        0.29167,
+        0.42254
+      ],
+      [
+        0.4,
+        0.35915
+      ],
+      [
+        0.53333,
+        0.33099
+      ],
+      [
+        0.63333,
+        0.39437
+      ],
+      [
+        0.7,
+        0.38732
+      ],
+      [
+        0.69167,
+        0.54225
+      ],
+      [
+        0.59167,
+        0.59155
+      ],
+      [
+        0.65,
+        0.71127
+      ],
+      [
+        0.45,
+        0.8169
+      ],
+      [
+        0.45,
+        0.99296
+      ]
+    ],
+    "method": "manual",
+    "title": "পলাশ ফুল The blooming butea monosperma.jpg",
+    "author": "পৱন বৰ্মন",
+    "source": "https://commons.wikimedia.org/wiki/File:%E0%A6%AA%E0%A6%B2%E0%A6%BE%E0%A6%B6_%E0%A6%AB%E0%A7%81%E0%A6%B2_The_blooming_butea_monosperma.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "palmyra",
+    "taxon": "Borassus flabellifer",
+    "photo": "palmyra/palmyra-1.jpg",
+    "outline": "palmyra/palmyra-1.svg",
+    "width": 358,
+    "height": 490,
+    "points": [
+      [
+        0.5,
+        0.87324
+      ],
+      [
+        0.49038,
+        0.56338
+      ],
+      [
+        0.34615,
+        0.57746
+      ],
+      [
+        0.24038,
+        0.46479
+      ],
+      [
+        0.17308,
+        0.3169
+      ],
+      [
+        0.20192,
+        0.1831
+      ],
+      [
+        0.34615,
+        0.12676
+      ],
+      [
+        0.47115,
+        0.02817
+      ],
+      [
+        0.59615,
+        0.03521
+      ],
+      [
+        0.67308,
+        0.15493
+      ],
+      [
+        0.76923,
+        0.16197
+      ],
+      [
+        0.84615,
+        0.33803
+      ],
+      [
+        0.79808,
+        0.55634
+      ],
+      [
+        0.65385,
+        0.59859
+      ],
+      [
+        0.53846,
+        0.56338
+      ],
+      [
+        0.53846,
+        0.87324
+      ]
+    ],
+    "method": "manual",
+    "title": "Borassus shape.jpg",
+    "author": "No machine-readable author provided. Shyamal assumed (based on copyright claims).",
+    "source": "https://commons.wikimedia.org/wiki/File:Borassus_shape.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "preset": "papaya",
+    "taxon": "Carica papaya",
+    "photo": "papaya/papaya-1.jpg",
+    "outline": "papaya/papaya-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.63208,
+        0.8169
+      ],
+      [
+        0.5,
+        0.61972
+      ],
+      [
+        0.49057,
+        0.5493
+      ],
+      [
+        0.25472,
+        0.59859
+      ],
+      [
+        0.11321,
+        0.4507
+      ],
+      [
+        0.16038,
+        0.35915
+      ],
+      [
+        0.34906,
+        0.27465
+      ],
+      [
+        0.35849,
+        0.14085
+      ],
+      [
+        0.54717,
+        0.11268
+      ],
+      [
+        0.79245,
+        0.20423
+      ],
+      [
+        0.92453,
+        0.37324
+      ],
+      [
+        0.83962,
+        0.56338
+      ],
+      [
+        0.66038,
+        0.48592
+      ],
+      [
+        0.5283,
+        0.5493
+      ],
+      [
+        0.53774,
+        0.61268
+      ],
+      [
+        0.66038,
+        0.80986
+      ]
+    ],
+    "method": "manual",
+    "title": "Junger Papayabaum (Carica papaya).jpg",
+    "author": "Myrmux",
+    "source": "https://commons.wikimedia.org/wiki/File:Junger_Papayabaum_(Carica_papaya).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "papaya",
+    "taxon": "Carica papaya",
+    "photo": "papaya/papaya-2.jpg",
+    "outline": "papaya/papaya-2.svg",
+    "width": 960,
+    "height": 540,
+    "points": [
+      [
+        0.54494,
+        0.91
+      ],
+      [
+        0.55056,
+        0.23
+      ],
+      [
+        0.50562,
+        0.25
+      ],
+      [
+        0.48876,
+        0.17
+      ],
+      [
+        0.50562,
+        0.1
+      ],
+      [
+        0.55618,
+        0.08
+      ],
+      [
+        0.61236,
+        0.12
+      ],
+      [
+        0.62921,
+        0.25
+      ],
+      [
+        0.56742,
+        0.22
+      ],
+      [
+        0.55618,
+        0.91
+      ]
+    ],
+    "method": "manual",
+    "title": "Pawpaw Trees.jpg",
+    "author": "Zeerun",
+    "source": "https://commons.wikimedia.org/wiki/File:Pawpaw_Trees.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "pine",
+    "taxon": "Pinus sylvestris",
+    "photo": "pine/pine-1.jpg",
+    "outline": "pine/pine-1.svg",
+    "width": 640,
+    "height": 480,
+    "points": [
+      [
+        0.83708,
+        0.79851
+      ],
+      [
+        0.83708,
+        0.59701
+      ],
+      [
+        0.64607,
+        0.49254
+      ],
+      [
+        0.6236,
+        0.39552
+      ],
+      [
+        0.81461,
+        0.33582
+      ],
+      [
+        0.7191,
+        0.22388
+      ],
+      [
+        0.74719,
+        0.1194
+      ],
+      [
+        0.90449,
+        0.07463
+      ],
+      [
+        0.96067,
+        0.22388
+      ],
+      [
+        0.8764,
+        0.27612
+      ],
+      [
+        0.86517,
+        0.39552
+      ],
+      [
+        0.96067,
+        0.37313
+      ],
+      [
+        0.98876,
+        0.52239
+      ],
+      [
+        0.85955,
+        0.60448
+      ],
+      [
+        0.85955,
+        0.79851
+      ]
+    ],
+    "method": "manual",
+    "title": "Caledonian Pine tree - geograph.org.uk - 192088.jpg",
+    "author": "Alasdair MacDonald",
+    "source": "https://commons.wikimedia.org/wiki/File:Caledonian_Pine_tree_-_geograph.org.uk_-_192088.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "preset": "pine",
+    "taxon": "Pinus sylvestris",
+    "photo": "pine/pine-2.jpg",
+    "outline": "pine/pine-2.svg",
+    "width": 640,
+    "height": 480,
+    "points": [
+      [
+        0.3427,
+        0.73134
+      ],
+      [
+        0.31461,
+        0.50746
+      ],
+      [
+        0.24157,
+        0.46269
+      ],
+      [
+        0.30337,
+        0.44776
+      ],
+      [
+        0.20787,
+        0.41791
+      ],
+      [
+        0.30899,
+        0.40299
+      ],
+      [
+        0.32584,
+        0.32836
+      ],
+      [
+        0.24719,
+        0.26866
+      ],
+      [
+        0.32022,
+        0.24627
+      ],
+      [
+        0.30337,
+        0.16418
+      ],
+      [
+        0.39888,
+        0.16418
+      ],
+      [
+        0.52809,
+        0.22388
+      ],
+      [
+        0.44382,
+        0.31343
+      ],
+      [
+        0.3764,
+        0.33582
+      ],
+      [
+        0.3427,
+        0.43284
+      ],
+      [
+        0.37079,
+        0.73134
+      ]
+    ],
+    "method": "manual",
+    "title": "Old pine tree on Broadlee Hill - geograph.org.uk - 317617.jpg",
+    "author": "Walter Baxter",
+    "source": "https://commons.wikimedia.org/wiki/File:Old_pine_tree_on_Broadlee_Hill_-_geograph.org.uk_-_317617.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "preset": "poplar",
+    "taxon": "Populus nigra",
+    "photo": "poplar/poplar-1.jpg",
+    "outline": "poplar/poplar-1.svg",
+    "width": 960,
+    "height": 1440,
+    "points": [
+      [
+        0.53684,
+        0.80986
+      ],
+      [
+        0.52632,
+        0.6338
+      ],
+      [
+        0.33684,
+        0.57042
+      ],
+      [
+        0.29474,
+        0.43662
+      ],
+      [
+        0.37895,
+        0.28169
+      ],
+      [
+        0.44211,
+        0.27465
+      ],
+      [
+        0.54737,
+        0.11972
+      ],
+      [
+        0.62105,
+        0.16197
+      ],
+      [
+        0.67368,
+        0.33803
+      ],
+      [
+        0.72632,
+        0.56338
+      ],
+      [
+        0.56842,
+        0.62676
+      ],
+      [
+        0.56842,
+        0.80986
+      ]
+    ],
+    "method": "manual",
+    "title": "Schwarzpappel Populus nigra Oberlamm.JPG",
+    "author": "Zeitblick",
+    "source": "https://commons.wikimedia.org/wiki/File:Schwarzpappel_Populus_nigra_Oberlamm.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "raintree",
+    "taxon": "Samanea saman",
+    "photo": "raintree/raintree-1.jpg",
+    "outline": "raintree/raintree-1.svg",
+    "width": 960,
+    "height": 640,
+    "points": [
+      [
+        0.42135,
+        0.71429
+      ],
+      [
+        0.47753,
+        0.66387
+      ],
+      [
+        0.29213,
+        0.57143
+      ],
+      [
+        0.04494,
+        0.52941
+      ],
+      [
+        0.16854,
+        0.36975
+      ],
+      [
+        0.22472,
+        0.2521
+      ],
+      [
+        0.38764,
+        0.16807
+      ],
+      [
+        0.6236,
+        0.08403
+      ],
+      [
+        0.76966,
+        0.17647
+      ],
+      [
+        0.7191,
+        0.28571
+      ],
+      [
+        0.91011,
+        0.44538
+      ],
+      [
+        0.78652,
+        0.57983
+      ],
+      [
+        0.57303,
+        0.57983
+      ],
+      [
+        0.53933,
+        0.71429
+      ]
+    ],
+    "method": "manual",
+    "title": "Flooded Albizia Saman (rain tree) in the Mekong.jpg",
+    "author": "Basile Morin",
+    "source": "https://commons.wikimedia.org/wiki/File:Flooded_Albizia_Saman_(rain_tree)_in_the_Mekong.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "sandalwood",
+    "taxon": "Santalum album",
+    "photo": "sandalwood/sandalwood-1.jpg",
+    "outline": "sandalwood/sandalwood-1.svg",
+    "width": 960,
+    "height": 1280,
+    "points": [
+      [
+        0.50943,
+        0.83099
+      ],
+      [
+        0.50943,
+        0.76761
+      ],
+      [
+        0.23585,
+        0.73944
+      ],
+      [
+        0.10377,
+        0.52113
+      ],
+      [
+        0.14151,
+        0.37324
+      ],
+      [
+        0.30189,
+        0.33099
+      ],
+      [
+        0.38679,
+        0.17606
+      ],
+      [
+        0.50943,
+        0.1338
+      ],
+      [
+        0.65094,
+        0.17606
+      ],
+      [
+        0.85849,
+        0.33099
+      ],
+      [
+        0.92453,
+        0.59155
+      ],
+      [
+        0.79245,
+        0.71127
+      ],
+      [
+        0.5566,
+        0.77465
+      ],
+      [
+        0.54717,
+        0.83099
+      ]
+    ],
+    "method": "manual",
+    "title": "檀香 Santalum album 20210712091332 13.jpg",
+    "author": "Ping an Chang",
+    "source": "https://commons.wikimedia.org/wiki/File:%E6%AA%80%E9%A6%99_Santalum_album_20210712091332_13.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "semal",
+    "taxon": "Bombax ceiba",
+    "photo": "semal/semal-1.jpg",
+    "outline": "semal/semal-1.svg",
+    "width": 960,
+    "height": 1275,
+    "points": [
+      [
+        0.45794,
+        0.99296
+      ],
+      [
+        0.4486,
+        0.5493
+      ],
+      [
+        0.15888,
+        0.60563
+      ],
+      [
+        0.24299,
+        0.47887
+      ],
+      [
+        0.09346,
+        0.40141
+      ],
+      [
+        0.17757,
+        0.22535
+      ],
+      [
+        0.3271,
+        0.1338
+      ],
+      [
+        0.58879,
+        0.09859
+      ],
+      [
+        0.79439,
+        0.21831
+      ],
+      [
+        0.76636,
+        0.34507
+      ],
+      [
+        0.93458,
+        0.44366
+      ],
+      [
+        0.75701,
+        0.5493
+      ],
+      [
+        0.49533,
+        0.5493
+      ],
+      [
+        0.50467,
+        0.99296
+      ]
+    ],
+    "method": "manual",
+    "title": "Semal Tree (Bombax ceiba) in Chhindwara.jpg",
+    "author": "Kaushlendrapathe",
+    "source": "https://commons.wikimedia.org/wiki/File:Semal_Tree_(Bombax_ceiba)_in_Chhindwara.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "shisham",
+    "taxon": "Dalbergia sissoo",
+    "photo": "shisham/shisham-1.jpg",
+    "outline": "shisham/shisham-1.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.5,
+        0.88806
+      ],
+      [
+        0.5,
+        0.76866
+      ],
+      [
+        0.35393,
+        0.83582
+      ],
+      [
+        0.16292,
+        0.73881
+      ],
+      [
+        0.11798,
+        0.42537
+      ],
+      [
+        0.16854,
+        0.20149
+      ],
+      [
+        0.30337,
+        0.08955
+      ],
+      [
+        0.47753,
+        0.05224
+      ],
+      [
+        0.62921,
+        0.02985
+      ],
+      [
+        0.76404,
+        0.08955
+      ],
+      [
+        0.88764,
+        0.31343
+      ],
+      [
+        0.84831,
+        0.51493
+      ],
+      [
+        0.92135,
+        0.70149
+      ],
+      [
+        0.73596,
+        0.78358
+      ],
+      [
+        0.54494,
+        0.76119
+      ],
+      [
+        0.52809,
+        0.88806
+      ]
+    ],
+    "method": "manual",
+    "title": "Dalbergia sissoo.jpg",
+    "author": "Khalid Mahmood",
+    "source": "https://commons.wikimedia.org/wiki/File:Dalbergia_sissoo.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "preset": "spruce",
+    "taxon": "Picea abies",
+    "photo": "spruce/spruce-1.jpg",
+    "outline": "spruce/spruce-1.svg",
+    "width": 960,
+    "height": 1445,
+    "points": [
+      [
+        0.23404,
+        0.87324
+      ],
+      [
+        0.23404,
+        0.83099
+      ],
+      [
+        0.11702,
+        0.82394
+      ],
+      [
+        0.14894,
+        0.72535
+      ],
+      [
+        0.11702,
+        0.69718
+      ],
+      [
+        0.19149,
+        0.61972
+      ],
+      [
+        0.15957,
+        0.55634
+      ],
+      [
+        0.21277,
+        0.43662
+      ],
+      [
+        0.31915,
+        0.27465
+      ],
+      [
+        0.39362,
+        0.3662
+      ],
+      [
+        0.45745,
+        0.52113
+      ],
+      [
+        0.53191,
+        0.61268
+      ],
+      [
+        0.51064,
+        0.66901
+      ],
+      [
+        0.55319,
+        0.75352
+      ],
+      [
+        0.40426,
+        0.80282
+      ],
+      [
+        0.2766,
+        0.8169
+      ],
+      [
+        0.2766,
+        0.87324
+      ]
+    ],
+    "method": "manual",
+    "title": "Aebnistettenflue entlebuch 03.JPG",
+    "author": "Simon Koopmann",
+    "source": "https://commons.wikimedia.org/wiki/File:Aebnistettenflue_entlebuch_03.JPG",
+    "license": "CC BY-SA 2.0 de",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/de/deed.en"
+  },
+  {
+    "preset": "tamarind",
+    "taxon": "Tamarindus indica",
+    "photo": "tamarind/tamarind-1.jpg",
+    "outline": "tamarind/tamarind-1.svg",
+    "width": 960,
+    "height": 1275,
+    "points": [
+      [
+        0.4486,
+        0.77465
+      ],
+      [
+        0.43925,
+        0.71127
+      ],
+      [
+        0.1028,
+        0.6831
+      ],
+      [
+        0.02804,
+        0.53521
+      ],
+      [
+        0.06542,
+        0.40845
+      ],
+      [
+        0.20561,
+        0.38028
+      ],
+      [
+        0.34579,
+        0.26056
+      ],
+      [
+        0.5514,
+        0.25352
+      ],
+      [
+        0.68224,
+        0.3169
+      ],
+      [
+        0.83178,
+        0.38028
+      ],
+      [
+        0.90654,
+        0.55634
+      ],
+      [
+        0.82243,
+        0.66197
+      ],
+      [
+        0.65421,
+        0.71127
+      ],
+      [
+        0.47664,
+        0.71127
+      ],
+      [
+        0.47664,
+        0.77465
+      ]
+    ],
+    "method": "manual",
+    "title": "Tamarind (Tamarindus indica) इमली Tree.jpg",
+    "author": "Kaushlendrapathe",
+    "source": "https://commons.wikimedia.org/wiki/File:Tamarind_(Tamarindus_indica)_%E0%A4%87%E0%A4%AE%E0%A4%B2%E0%A5%80_Tree.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "preset": "tamarind",
+    "taxon": "Tamarindus indica",
+    "photo": "tamarind/tamarind-2.jpg",
+    "outline": "tamarind/tamarind-2.svg",
+    "width": 960,
+    "height": 720,
+    "points": [
+      [
+        0.44382,
+        0.88806
+      ],
+      [
+        0.44944,
+        0.73134
+      ],
+      [
+        0.30899,
+        0.6791
+      ],
+      [
+        0.15169,
+        0.70149
+      ],
+      [
+        0.03371,
+        0.59701
+      ],
+      [
+        0.11798,
+        0.37313
+      ],
+      [
+        0.25843,
+        0.22388
+      ],
+      [
+        0.44944,
+        0.09701
+      ],
+      [
+        0.56742,
+        0.07463
+      ],
+      [
+        0.72472,
+        0.20896
+      ],
+      [
+        0.91573,
+        0.35821
+      ],
+      [
+        0.80899,
+        0.47015
+      ],
+      [
+        0.94944,
+        0.71642
+      ],
+      [
+        0.69101,
+        0.73881
+      ],
+      [
+        0.61236,
+        0.70149
+      ],
+      [
+        0.50562,
+        0.74627
+      ],
+      [
+        0.5,
+        0.88806
+      ]
+    ],
+    "method": "manual",
+    "title": "Tamarind Tree in J.Lingaupr.jpg",
+    "author": "Pranayraj1985",
+    "source": "https://commons.wikimedia.org/wiki/File:Tamarind_Tree_in_J.Lingaupr.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "preset": "teak",
+    "taxon": "Tectona grandis",
+    "photo": "teak/teak-1.jpg",
+    "outline": "teak/teak-1.svg",
+    "width": 476,
+    "height": 600,
+    "points": [
+      [
+        0.46018,
+        0.98592
+      ],
+      [
+        0.46018,
+        0.71127
+      ],
+      [
+        0.31858,
+        0.59155
+      ],
+      [
+        0.28319,
+        0.39437
+      ],
+      [
+        0.15044,
+        0.33803
+      ],
+      [
+        0.0531,
+        0.12676
+      ],
+      [
+        0.33628,
+        0.02113
+      ],
+      [
+        0.54867,
+        0.03521
+      ],
+      [
+        0.87611,
+        0.09155
+      ],
+      [
+        0.95575,
+        0.28169
+      ],
+      [
+        0.86726,
+        0.43662
+      ],
+      [
+        0.64602,
+        0.5493
+      ],
+      [
+        0.50442,
+        0.73239
+      ],
+      [
+        0.50442,
+        0.98592
+      ]
+    ],
+    "method": "manual",
+    "title": "Tree (Tectona grandis) I IMG 6081.jpg",
+    "author": "J.M.Garg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tree_(Tectona_grandis)_I_IMG_6081.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  }
+]

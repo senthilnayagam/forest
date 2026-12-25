@@ -17,12 +17,16 @@ h1{font:normal 38px/1.1 Georgia,serif;letter-spacing:-1px}em{font:italic 15px Ge
 #photo{margin:auto}#reference{object-fit:contain}#trace{pointer-events:none}#trace polygon{stroke:#d5ff75;stroke-width:2;vector-effect:non-scaling-stroke;fill:#beef6840}
 #trace:not(.show) polygon{display:none}#trace.editing{pointer-events:auto;cursor:crosshair;touch-action:none}
 .tag,#busy,.tools,#drawing{position:absolute;background:#101811dc;backdrop-filter:blur(10px);border-radius:7px;padding:7px 11px;font-size:12px}
-.tag{top:14px;left:14px;pointer-events:none}.live:before{content:'';display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px}
+.tag{top:14px;left:14px;pointer-events:none}#referencePicker{pointer-events:auto;max-width:90%}#referencePicker:disabled{opacity:1;appearance:none;cursor:default;border:none}.live:before{content:'';display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px}
 #busy{right:14px;top:14px}.tools{left:50%;transform:translateX(-50%);bottom:14px;gap:2px;padding:4px;white-space:nowrap}
 .tools button,.text,#drawing button{background:transparent;border:0;padding:6px 9px;font-size:12px}.tools button:hover,.tools [aria-pressed=true],#drawing button:hover{background:#475348;color:white}
 #drawing{bottom:12px;left:10px;right:10px;color:var(--accent)}.info{align-items:start}.info div{overflow-wrap:anywhere}#stats{text-align:right}
 .striphead{margin:24px 0 12px}h2{font-size:15px;font-weight:600;letter-spacing:-.2px}
-#species{display:grid;grid-template-columns:repeat(10,minmax(78px,1fr));gap:9px;overflow:auto;padding-bottom:6px}
+#species{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(87px,1fr));gap:13px 9px;overflow:auto;max-height:320px;padding:3px 6px 6px 3px;scrollbar-color:#64745e transparent}
+#species button span{display:block;overflow:hidden;text-overflow:ellipsis}
+.striphead{flex-wrap:wrap}.striphead #matches{margin-right:auto}
+#search{min-width:0;width:min(185px,100%);font-size:13px;background:#222923;border:1px solid #424941;border-radius:7px;padding:7px 10px}
+#search:focus{outline:1px solid var(--accent)}
 #species button{border:0;padding:0;background:transparent;color:#bcc5bc;font-size:12px;white-space:nowrap}
 #species img{width:100%;aspect-ratio:1.35;display:block;object-fit:cover;border-radius:7px;margin-bottom:7px;filter:saturate(.75);border:2px solid transparent}
 #species [aria-pressed=true] img,#species button:hover img{border-color:var(--accent);filter:none}#species [aria-pressed=true],.text,#score{color:var(--accent)}
@@ -39,3 +43,12 @@ input[type=range]{display:block;width:100%;height:5px;margin:9px 0 16px;cursor:p
 @media(max-width:620px){.actions{width:100%;margin-top:4px}.pair{display:flex;flex-direction:column}.pane{height:88vw}.info{display:block}#stats{text-align:left;margin-top:5px}.workspace{padding:14px}h1{font-size:31px}.switch{gap:5px}header{padding:12px}.striphead{margin-top:14px}}
 [hidden]{display:none!important}.tag{pointer-events:none}#drawing{bottom:auto;top:7px;left:auto;right:7px;padding:3px 6px}#trace.editing~*{pointer-events:none}
 #trace.editing polygon{stroke-dasharray:5 3}button:disabled{cursor:default}
+#picker{max-width:180px;padding:6px 8px}
+#choosePhoto{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;color:var(--accent)}
+@media(max-width:730px){.headline{flex-wrap:wrap}.switch{width:100%}#picker{margin-right:auto;max-width:47vw}}
+#exports{position:fixed;inset:60px 2.3vw auto auto;margin:0;width:min(295px,94vw);background:#1b211c;color:inherit;padding:10px;border:1px solid #49554a;border-radius:12px;box-shadow:0 14px 40px #0006}
+#exports strong{display:block;color:var(--accent);padding:7px 10px;font-size:12px}
+#exports button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px;background:transparent;border:none}
+#exports button:hover,#exports button:focus-visible{background:#334034}
+#exports p{font-size:12px;color:var(--muted);margin:6px 10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+@media(max-width:620px){#exports{top:98px}}

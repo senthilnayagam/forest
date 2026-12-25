@@ -103,6 +103,9 @@ export function patchWind(material, { leaf = false, treeH = null } = {}) {
     if (leaf && shader.fragmentShader.includes('#include <lights_fragment_end>')) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;\nuniform vec3 uSunColor;\nuniform float uTransl;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          // The underside has a paler, less saturated cuticle.
+          if (!gl_FrontFacing) diffuseColor.rgb *= vec3(1.18, 1.10, 1.30);`)
         .replace(
           '#include <lights_fragment_end>',
           `#include <lights_fragment_end>

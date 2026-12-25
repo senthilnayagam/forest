@@ -142,7 +142,7 @@ function foliage(rng, grass) {
 // Tapered, meandering surface roots that disappear into the soil.
 function roots(rng, trunk, elevation) {
   const vertices = [], indices = [], uv = [];
-  const count = rng.int(5, 9), rings = 12, sides = 7;
+  const count = rng.int(5, 9), rings = 18, sides = 12;
   for (let i = 0; i < count; i++) {
     const start = vertices.length / 3, direction = TAU * i / count + rng.signed() * 0.24;
     const length = trunk * rng.range(3.8, 7.3), width = trunk * rng.range(0.26, 0.48);
@@ -150,12 +150,12 @@ function roots(rng, trunk, elevation) {
     for (let j = 0; j <= rings; j++) {
       const t = j / rings, a = direction + bend * Math.sin(4*t);
       const dx = Math.cos(a), dz = Math.sin(a), x = dx*length*t, z = dz*length*t;
-      const y = elevation(x,z) + width * (0.65 * Math.exp(-t*9) - t*t*0.22);
+      const y = elevation(x,z) + width * (1.18 * Math.exp(-t*6) - t*t*0.38);
       const r = width * (1 - 0.95*t);
       for (let k = 0; k < sides; k++) {
         const angle = TAU * k / sides, w = Math.cos(angle) * r;
         vertices.push(x - dz*w, y + Math.sin(angle) * r * (1.35 - t), z + dx*w);
-        uv.push(t * length, w);
+        uv.push(k / sides, t * length / (TAU*width));
         if (j) {
           const b = start + (j-1) * sides, u = b+k, v = b+(k+1)%sides;
           indices.push(u,u+sides,v, v,u+sides,v+sides);
@@ -171,7 +171,7 @@ function roots(rng, trunk, elevation) {
   return geo;
 }
 
-export function createForestFloor({ height, radius, trunkRadius, seed = 1, species = 'oak' }) {
+export function createForestFloor({ height, radius, trunkRadius, seed = 1, species = 'oak', bark = null }) {
   const group = new THREE.Group();
   group.name = 'Forest floor';
   const rng = makeRng(hashSeed('forest-floor', species, seed));
@@ -183,7 +183,9 @@ export function createForestFloor({ height, radius, trunkRadius, seed = 1, speci
   group.add(mesh);
   if (!['banana','bamboo','coconut','palmyra','date','palm','areca','fern','papaya','mangrove'].includes(species)) {
     const wood = new THREE.Mesh(roots(rng, trunk, elevation),
-      new THREE.MeshStandardMaterial({ color: 0x59402b, roughness: 1, bumpMap: map, bumpScale: 0.015 }));
+      new THREE.MeshStandardMaterial({ color: bark ? 0xb9af9e : 0x59402b, roughness: 1,
+        map: bark?.map ?? null, normalMap: bark?.normalMap ?? null,
+        bumpMap: map, bumpScale: 0.015 }));
     wood.name = 'Surface roots';
     wood.receiveShadow = wood.castShadow = true;
     group.add(wood);
@@ -226,6 +228,9 @@ export function createForestFloor({ height, radius, trunkRadius, seed = 1, speci
         pivot.rotateY(rng.next() * TAU);
         pivot.position.y += twig ? d*0.5 : 0.004;
       }
+      // Scale near-ground detail to the specimen in the macro views.
+      const scaleFactor = clamp(height/3,.18,1);
+      if (name === 'Grass' || name === 'Stones') pivot.scale.multiplyScalar(scaleFactor);
       pivot.updateMatrix();
       instances.setMatrixAt(i, pivot.matrix);
       tint.setHex(palette[rng.int(0,palette.length-1)]);

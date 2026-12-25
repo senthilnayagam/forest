@@ -5,7 +5,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Banyan_tree_(Ficus_benghalensis)_in_Rajbiraj,_Nepal.jpg",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "title": "Banyan tree (Ficus benghalensis) in Rajbiraj, Nepal.jpg"
+    "title": "Banyan tree (Ficus benghalensis) in Rajbiraj, Nepal.jpg",
+    "taxon": "Ficus benghalensis"
   },
   "coconut": {
     "file": "coconut.jpg",
@@ -13,7 +14,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Sea_View_from_himsori_bangladesh_(cropped).jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "title": "Sea View from himsori bangladesh (cropped).jpg"
+    "title": "Sea View from himsori bangladesh (cropped).jpg",
+    "taxon": "Cocos nucifera"
   },
   "mango": {
     "file": "mango.jpg",
@@ -21,7 +23,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:A_large_mango_tree_in_Kambalakonda_Wildlife_sanctuary.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "title": "A large mango tree in Kambalakonda Wildlife sanctuary.jpg"
+    "title": "A large mango tree in Kambalakonda Wildlife sanctuary.jpg",
+    "taxon": "Mangifera indica"
   },
   "neem": {
     "file": "neem.jpg",
@@ -29,7 +32,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Neem_Tree_in_Rajasthan,_India.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "title": "Neem Tree in Rajasthan, India.jpg"
+    "title": "Neem Tree in Rajasthan, India.jpg",
+    "taxon": "Azadirachta indica"
   },
   "banana": {
     "file": "banana.jpg",
@@ -37,7 +41,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Banana_single_rows.jpg",
     "license": "CC0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    "title": "Banana single rows.jpg"
+    "title": "Banana single rows.jpg",
+    "taxon": "Musa spp."
   },
   "bamboo": {
     "file": "bamboo.jpg",
@@ -45,7 +50,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Bambusa_bamus.JPG",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "title": "Bambusa bamus.JPG"
+    "title": "Bambusa bamus.JPG",
+    "taxon": "Bambusoideae"
   },
   "tamarind": {
     "file": "tamarind.jpg",
@@ -53,7 +59,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Tree_of_Tamarindus_indica,_Salem,_Tamil_Nadu,_India.jpg",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "title": "Tree of Tamarindus indica, Salem, Tamil Nadu, India.jpg"
+    "title": "Tree of Tamarindus indica, Salem, Tamil Nadu, India.jpg",
+    "taxon": "Tamarindus indica"
   },
   "palmyra": {
     "file": "palmyra.jpg",
@@ -61,7 +68,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Palm_tree_in_thoothukudi.JPG",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "title": "Palm tree in thoothukudi.JPG"
+    "title": "Palm tree in thoothukudi.JPG",
+    "taxon": "Borassus flabellifer"
   },
   "raintree": {
     "file": "raintree.jpg",
@@ -69,7 +77,8 @@
     "source": "https://commons.wikimedia.org/wiki/File:Rain_tree.jpg",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "title": "Rain tree.jpg"
+    "title": "Rain tree.jpg",
+    "taxon": "Samanea saman"
   },
   "teak": {
     "file": "teak.jpg",
@@ -77,6 +86,529 @@
     "source": "https://commons.wikimedia.org/wiki/File:Tree_in_new_leaves_(Tectona_grandis)_I_IMG_8133.jpg",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-    "title": "Tree in new leaves (Tectona grandis) I IMG 8133.jpg"
+    "title": "Tree in new leaves (Tectona grandis) I IMG 8133.jpg",
+    "taxon": "Tectona grandis"
+  },
+  "oak": {
+    "file": "oak.jpg",
+    "taxon": "Quercus robur",
+    "author": "Zblagojevic",
+    "source": "https://commons.wikimedia.org/wiki/File:Zapis-0454-Kolare-hrast-luznjak-spomenik-prirode_20150828_1335.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Zapis-0454-Kolare-hrast-luznjak-spomenik-prirode 20150828 1335.jpg"
+  },
+  "birch": {
+    "file": "birch.jpg",
+    "taxon": "Betula pendula",
+    "author": "Abc10",
+    "source": "https://commons.wikimedia.org/wiki/File:B._pendula,_Koivu_Birch,_end_of_August_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "B. pendula, Koivu Birch, end of August 2.jpg"
+  },
+  "pine": {
+    "file": "pine.jpg",
+    "taxon": "Pinus sylvestris",
+    "author": "Aaron Liston",
+    "source": "https://commons.wikimedia.org/wiki/File:Pinus_sylvestris_tree_(03).jpeg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "title": "Pinus sylvestris tree (03).jpeg"
+  },
+  "spruce": {
+    "file": "spruce.jpg",
+    "taxon": "Picea abies",
+    "author": "Ivar Leidus",
+    "source": "https://commons.wikimedia.org/wiki/File:Kuusk_Keila-Paldiski_rdt_%C3%A4%C3%A4res.jpg",
+    "license": "CC BY-SA 3.0 ee",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/ee/deed.en",
+    "title": "Kuusk Keila-Paldiski rdt ääres.jpg"
+  },
+  "poplar": {
+    "file": "poplar.jpg",
+    "taxon": "Populus nigra",
+    "author": "Jan Kameníček",
+    "source": "https://commons.wikimedia.org/wiki/File:Populus_nigra_in_Velk%C3%A1_Byst%C5%99ice_2c.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Populus nigra in Velká Bystřice 2c.jpg"
+  },
+  "willow": {
+    "file": "willow.jpg",
+    "taxon": "Salix babylonica",
+    "author": "Fab5669",
+    "source": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_de_Chenonceau_-_jardin_Russell-Page_(01).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Château de Chenonceau - jardin Russell-Page (01).jpg"
+  },
+  "maple": {
+    "file": "maple.jpg",
+    "taxon": "Acer saccharum",
+    "author": "Famartin",
+    "source": "https://commons.wikimedia.org/wiki/File:2014-11-02_15_25_30_Sugar_Maple_during_autumn_along_Patton_Drive_in_Ewing,_New_Jersey.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "2014-11-02 15 25 30 Sugar Maple during autumn along Patton Drive in Ewing, New Jersey.jpg"
+  },
+  "beech": {
+    "file": "beech.jpg",
+    "taxon": "Fagus sylvatica",
+    "author": "Eoppy user of English Wikipedia",
+    "source": "https://commons.wikimedia.org/wiki/File:Hyde_park_tree.jpg",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+    "title": "Hyde park tree.jpg"
+  },
+  "cypress": {
+    "file": "cypress.jpg",
+    "taxon": "Cupressus sempervirens",
+    "author": "Aleksey Churushkin",
+    "source": "https://commons.wikimedia.org/wiki/File:Lone_tree._Bar,_Montenegro.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Lone tree. Bar, Montenegro.jpg"
+  },
+  "acacia": {
+    "file": "acacia.jpg",
+    "taxon": "Vachellia tortilis",
+    "author": "Robur.q",
+    "source": "https://commons.wikimedia.org/wiki/File:Vachellia_(ex_Acacia)_tortilis.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Vachellia (ex Acacia) tortilis.jpg"
+  },
+  "cherry": {
+    "file": "cherry.jpg",
+    "taxon": "Prunus serrulata",
+    "author": "SLIMHANNYA",
+    "source": "https://commons.wikimedia.org/wiki/File:Kenrokuen-kumagai1.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Kenrokuen-kumagai1.jpg"
+  },
+  "olive": {
+    "file": "olive.jpg",
+    "taxon": "Olea europaea",
+    "author": "ekeidar",
+    "source": "https://commons.wikimedia.org/wiki/File:An_Olive_Tree_in_Oren_Creek,_Mt._Carmel_-_panoramio.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "An Olive Tree in Oren Creek, Mt. Carmel - panoramio.jpg"
+  },
+  "kapok": {
+    "file": "kapok.jpg",
+    "taxon": "Ceiba pentandra",
+    "author": "Klaus Schönitzer",
+    "source": "https://commons.wikimedia.org/wiki/File:Panguana-Lupuna-2008-2.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Panguana-Lupuna-2008-2.jpg"
+  },
+  "ficus": {
+    "file": "ficus.jpg",
+    "taxon": "Ficus benjamina",
+    "author": "Forest & Kim Starr",
+    "source": "https://commons.wikimedia.org/wiki/File:Starr-080608-7576-Ficus_benjamina-habit_with_Laysan_albatross-Gym_Sand_Island-Midway_Atoll_(24823189861).jpg",
+    "license": "CC BY 3.0 us",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/us/deed.en",
+    "title": "Starr-080608-7576-Ficus benjamina-habit with Laysan albatross-Gym Sand Island-Midway Atoll (24823189861).jpg"
+  },
+  "palm": {
+    "file": "palm.jpg",
+    "taxon": "Roystonea regia",
+    "author": "Dtobias (attributed)",
+    "source": "https://commons.wikimedia.org/wiki/File:Royal_palm_tree_in_Boca_Raton.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "title": "Royal palm tree in Boca Raton.jpg"
+  },
+  "fern": {
+    "file": "fern.jpg",
+    "taxon": "Dryopteris filix-mas",
+    "author": "H. Zell",
+    "source": "https://commons.wikimedia.org/wiki/File:Dryopteris_filix-mas_0001.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Dryopteris filix-mas 0001.JPG"
+  },
+  "jamun": {
+    "file": "jamun.jpg",
+    "taxon": "Syzygium cumini",
+    "author": "Dev Jadiya",
+    "source": "https://commons.wikimedia.org/wiki/File:Jamun_Tree_in_India_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Jamun Tree in India 2.jpg"
+  },
+  "peepal": {
+    "file": "peepal.jpg",
+    "taxon": "Ficus religiosa",
+    "author": "G3krishna",
+    "source": "https://commons.wikimedia.org/wiki/File:Maha_Bodhi_tree_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Maha Bodhi tree 2.jpg"
+  },
+  "sal": {
+    "file": "sal.jpg",
+    "taxon": "Shorea robusta",
+    "author": "Biswarup Ganguly",
+    "source": "https://commons.wikimedia.org/wiki/File:Acharya_Jagadish_Chandra_Bose_Indian_Botanic_Garden_-_Howrah_2011-01-08_9797.JPG",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "title": "Acharya Jagadish Chandra Bose Indian Botanic Garden - Howrah 2011-01-08 9797.JPG"
+  },
+  "gulmohar": {
+    "file": "gulmohar.jpg",
+    "taxon": "Delonix regia",
+    "author": "Averette",
+    "source": "https://commons.wikimedia.org/wiki/File:Royal_Poinciana.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Royal Poinciana.jpg"
+  },
+  "ashoka": {
+    "file": "ashoka.jpg",
+    "taxon": "Monoon longifolium",
+    "author": "Ayyuha Sideeq",
+    "source": "https://commons.wikimedia.org/wiki/File:Monoon_longifolium_tree.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "title": "Monoon longifolium tree.jpg"
+  },
+  "arjuna": {
+    "file": "arjuna.jpg",
+    "taxon": "Terminalia arjuna",
+    "author": "MGB CEE",
+    "source": "https://commons.wikimedia.org/wiki/File:%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%9C%E0%A5%81%E0%A4%A8%E0%A4%BE%E0%A4%9A%E0%A5%87_%E0%A4%9D%E0%A4%BE%E0%A4%A1_Arjun_tree_(Terminalia_arjuna).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "अर्जुनाचे झाड Arjun tree (Terminalia arjuna).jpg"
+  },
+  "curry": {
+    "file": "curry.jpg",
+    "taxon": "Murraya koenigii",
+    "author": "Billjones94",
+    "source": "https://commons.wikimedia.org/wiki/File:A_curry_tree_in_West_Bengal,_India.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "A curry tree in West Bengal, India.jpg"
+  },
+  "sandalwood": {
+    "file": "sandalwood.jpg",
+    "taxon": "Santalum album",
+    "author": "Nativeplants garden",
+    "source": "https://commons.wikimedia.org/wiki/File:Sandel_tree.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Sandel tree.jpg"
+  },
+  "amla": {
+    "file": "amla.jpg",
+    "taxon": "Phyllanthus emblica",
+    "author": "Adityamadhav83",
+    "source": "https://commons.wikimedia.org/wiki/File:Amla_tree_(Phyllanthus_emblica)_at_Vivekananda_Park_in_Kakinada.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "title": "Amla tree (Phyllanthus emblica) at Vivekananda Park in Kakinada.jpg"
+  },
+  "moringa": {
+    "file": "moringa.jpg",
+    "taxon": "Moringa oleifera",
+    "author": "Crops for the Future",
+    "source": "https://commons.wikimedia.org/wiki/File:Drumstick_tree_(Moringa_oleifera).jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Drumstick tree (Moringa oleifera).jpg"
+  },
+  "bael": {
+    "file": "bael.jpg",
+    "taxon": "Aegle marmelos",
+    "author": "Vazodanj",
+    "source": "https://commons.wikimedia.org/wiki/File:Bili_Tree_CM_Farm_Saldi.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "title": "Bili Tree CM Farm Saldi.jpg"
+  },
+  "kadam": {
+    "file": "kadam.jpg",
+    "taxon": "Neolamarckia cadamba",
+    "author": "J.M.Garg",
+    "source": "https://commons.wikimedia.org/wiki/File:Neolamarckia_cadamba_6226.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Neolamarckia cadamba 6226.jpg"
+  },
+  "palash": {
+    "file": "palash.jpg",
+    "taxon": "Butea monosperma",
+    "author": "Gutam2000",
+    "source": "https://commons.wikimedia.org/wiki/File:Sacred_Tree.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Sacred Tree.jpg"
+  },
+  "jackfruit": {
+    "file": "jackfruit.jpg",
+    "taxon": "Artocarpus heterophyllus",
+    "author": "Bhaskaranaidu",
+    "source": "https://commons.wikimedia.org/wiki/File:Full_panasakaayala_cettu..JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Full panasakaayala cettu..JPG"
+  },
+  "amaltas": {
+    "file": "amaltas.jpg",
+    "taxon": "Cassia fistula",
+    "author": "Banswalhemant",
+    "source": "https://commons.wikimedia.org/wiki/File:Golden_shower_tree.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Golden shower tree.jpg"
+  },
+  "semal": {
+    "file": "semal.jpg",
+    "taxon": "Bombax ceiba",
+    "author": "VintageHygrometer",
+    "source": "https://commons.wikimedia.org/wiki/File:Bombax_Ceiba_in_Shatin.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Bombax Ceiba in Shatin.jpg"
+  },
+  "deodar": {
+    "file": "deodar.jpg",
+    "taxon": "Cedrus deodara",
+    "author": "Gv3101992",
+    "source": "https://commons.wikimedia.org/wiki/File:Cedrus_deodara_India14.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Cedrus deodara India14.jpg"
+  },
+  "chir": {
+    "file": "chir.jpg",
+    "taxon": "Pinus roxburghii",
+    "author": "Treesftf at Flickr",
+    "source": "https://commons.wikimedia.org/wiki/File:Pinus_roxburghii_tree.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "title": "Pinus roxburghii tree.jpg"
+  },
+  "eucalyptus": {
+    "file": "eucalyptus.jpg",
+    "taxon": "Eucalyptus globulus",
+    "author": "Niranjan Arminius",
+    "source": "https://commons.wikimedia.org/wiki/File:OAK_Eucalyptus_Tree_20150924.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "OAK Eucalyptus Tree 20150924.jpg"
+  },
+  "babool": {
+    "file": "babool.jpg",
+    "taxon": "Vachellia nilotica",
+    "author": "Harvinder Chandigarh",
+    "source": "https://commons.wikimedia.org/wiki/File:Vachellia_nilotica,_at_village_Chaparr_Chirri,_Mohali,_Punjab,_India.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Vachellia nilotica, at village Chaparr Chirri, Mohali, Punjab, India.JPG"
+  },
+  "khejri": {
+    "file": "khejri.jpg",
+    "taxon": "Prosopis cineraria",
+    "author": "LRBurdak",
+    "source": "https://commons.wikimedia.org/wiki/File:Prosopis_cineraria_-_Khejri.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Prosopis cineraria - Khejri.jpg"
+  },
+  "mahua": {
+    "file": "mahua.jpg",
+    "taxon": "Madhuca longifolia",
+    "author": "Aditya Mahar",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahula_tree_(Madhuca_longifolia)_of_Odisha.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Mahula tree (Madhuca longifolia) of Odisha.JPG"
+  },
+  "shisham": {
+    "file": "shisham.jpg",
+    "taxon": "Dalbergia sissoo",
+    "author": "5ezez8",
+    "source": "https://commons.wikimedia.org/wiki/File:Dalbergia_sissoo_mature_tree.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "title": "Dalbergia sissoo mature tree.jpg"
+  },
+  "casuarina": {
+    "file": "casuarina.jpg",
+    "taxon": "Casuarina equisetifolia",
+    "author": "Bidgee",
+    "source": "https://commons.wikimedia.org/wiki/File:Casuarina_equisetifolia_-_Darwin_NT.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "title": "Casuarina equisetifolia - Darwin NT.jpg"
+  },
+  "jacaranda": {
+    "file": "jacaranda.jpg",
+    "taxon": "Jacaranda mimosifolia",
+    "author": "Neil Parley",
+    "source": "https://commons.wikimedia.org/wiki/File:Jacaranda_purple_tree_-_panoramio.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "title": "Jacaranda purple tree - panoramio.jpg"
+  },
+  "frangipani": {
+    "file": "frangipani.jpg",
+    "taxon": "Plumeria rubra",
+    "author": "Zachi Evenor",
+    "source": "https://commons.wikimedia.org/wiki/File:Plumeria--Bahai-Gardens-Akko-IZE-0031.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "title": "Plumeria--Bahai-Gardens-Akko-IZE-0031.jpg"
+  },
+  "guava": {
+    "file": "guava.jpg",
+    "taxon": "Psidium guajava",
+    "author": "Eran Finkle from Israel",
+    "source": "https://commons.wikimedia.org/wiki/File:Psidium_guajava_Tree.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "title": "Psidium guajava Tree.jpg"
+  },
+  "litchi": {
+    "file": "litchi.jpg",
+    "taxon": "Litchi chinensis",
+    "author": "B.navez (attributed)",
+    "source": "https://commons.wikimedia.org/wiki/File:Litchi_chinensis_(tree).jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "title": "Litchi chinensis (tree).jpg"
+  },
+  "cashew": {
+    "file": "cashew.jpg",
+    "taxon": "Anacardium occidentale",
+    "author": "MJEHermann",
+    "source": "https://commons.wikimedia.org/wiki/File:Cajueiro_Meconta.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Cajueiro Meconta.jpg"
+  },
+  "saraca": {
+    "file": "saraca.jpg",
+    "taxon": "Saraca asoca",
+    "author": "Anish nellickal",
+    "source": "https://commons.wikimedia.org/wiki/File:Saraca_asoca_1z_.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Saraca asoca 1z .jpg"
+  },
+  "rhododendron": {
+    "file": "rhododendron.jpg",
+    "taxon": "Rhododendron arboreum",
+    "author": "MurielBendel",
+    "source": "https://commons.wikimedia.org/wiki/File:Rhododendron_arboreum_tree_Munnar_India.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Rhododendron arboreum tree Munnar India.JPG"
+  },
+  "hoak": {
+    "file": "hoak.jpg",
+    "taxon": "Quercus leucotrichophora",
+    "author": "Tangopaso",
+    "source": "https://commons.wikimedia.org/wiki/File:Quercus_leucotrichophora_(Serres_de_la_Madone).jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Quercus leucotrichophora (Serres de la Madone).jpg"
+  },
+  "rubber": {
+    "file": "rubber.jpg",
+    "taxon": "Hevea brasiliensis",
+    "author": "Yumeto",
+    "source": "https://commons.wikimedia.org/wiki/File:20251225_Rubber_trees_in_the_Xishuangbanna_Tropical_Botanical_Garden,_Chinese_Academy_of_Sciences.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "20251225 Rubber trees in the Xishuangbanna Tropical Botanical Garden, Chinese Academy of Sciences.jpg"
+  },
+  "tea": {
+    "file": "tea.jpg",
+    "taxon": "Camellia sinensis",
+    "author": "Afifa Afrin",
+    "source": "https://commons.wikimedia.org/wiki/File:Camallia_sinensis_(Tea)_tree_in_RDA,_Bogra.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Camallia sinensis (Tea) tree in RDA, Bogra.jpg"
+  },
+  "coffee": {
+    "file": "coffee.jpg",
+    "taxon": "Coffea arabica",
+    "author": "Bernard Gagnon",
+    "source": "https://commons.wikimedia.org/wiki/File:Coffee_tree_in_Hacienda_Guayabal,_Colombia.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Coffee tree in Hacienda Guayabal, Colombia.jpg"
+  },
+  "mangrove": {
+    "file": "mangrove.jpg",
+    "taxon": "Rhizophora mucronata",
+    "author": "iNaturalist contributor (CC0)",
+    "source": "https://commons.wikimedia.org/wiki/File:Indo-West_Pacific_Stilt_Mangrove_imported_from_iNaturalist_photo_249073136_on_27_February_2024.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "title": "Indo-West Pacific Stilt Mangrove imported from iNaturalist photo 249073136 on 27 February 2024.jpg"
+  },
+  "pungam": {
+    "file": "pungam.jpg",
+    "taxon": "Pongamia pinnata",
+    "author": "Forest & Kim Starr",
+    "source": "https://commons.wikimedia.org/wiki/File:Starr_080530-4642_Milletia_pinnata.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "title": "Starr 080530-4642 Milletia pinnata.jpg"
+  },
+  "badam": {
+    "file": "badam.jpg",
+    "taxon": "Terminalia catappa",
+    "author": "HortArabia",
+    "source": "https://commons.wikimedia.org/wiki/File:Terminalia_catappa_tree_in_the_United_Arab_Emirates.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "title": "Terminalia catappa tree in the United Arab Emirates.jpg"
+  },
+  "copperpod": {
+    "file": "copperpod.jpg",
+    "taxon": "Peltophorum pterocarpum",
+    "author": "Dinesh Valke from Thane, India",
+    "source": "https://commons.wikimedia.org/wiki/File:Peltophorum_pterocarpum_(2391777967).jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "title": "Peltophorum pterocarpum (2391777967).jpg"
+  },
+  "date": {
+    "file": "date.jpg",
+    "taxon": "Phoenix dactylifera",
+    "author": "Dietmar Rabich",
+    "source": "https://commons.wikimedia.org/wiki/File:Kreta_(GR),_Amnatos,_Kloster_Arkadi_--_2023_--_8636.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Kreta (GR), Amnatos, Kloster Arkadi -- 2023 -- 8636.jpg"
+  },
+  "areca": {
+    "file": "areca.jpg",
+    "taxon": "Areca catechu",
+    "author": "Dr. Chinchu C.",
+    "source": "https://commons.wikimedia.org/wiki/File:Areca_Palm.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Areca Palm.jpg"
+  },
+  "papaya": {
+    "file": "papaya.jpg",
+    "taxon": "Carica papaya",
+    "author": "Monalperoth",
+    "source": "https://commons.wikimedia.org/wiki/File:Carica_papaya_pappaya_tree_tuvvur.JPG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Carica papaya pappaya tree tuvvur.JPG"
   }
 }

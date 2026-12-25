@@ -642,6 +642,48 @@ export function addRoots(out, p, rng) {
       }
     }
   }
+  // Mature banyans develop clusters of descending roots that thicken
+  // against the bole. Anchor each cluster inside a real load-bearing limb.
+  if (p.banyanColumns && out.radius[0] > .1) {
+    const R = out.radius[0];
+    const sites = [];
+    for (let i = 1; i < N0; i++) {
+      const [x,y,z] = P(i);
+      if (y > 1.1 && y < 5 && Math.hypot(x,z) < 3.8*R && out.radius[i] > .09*R) sites.push(i);
+    }
+    const count = Math.min(14, Math.ceil(R*18));
+    for (let k = 0; k < count && sites.length; k++) {
+      const angle = (k + rng.signed()*.24) * Math.PI*2/count;
+      const dx = Math.cos(angle), dz = Math.sin(angle);
+      const spread = R*rng.range(.88,1.85);
+      const height = rng.range(2.1,4.8);
+      const cost = i => {
+        const [x,y,z] = P(i);
+        return Math.hypot(x-dx*spread,z-dz*spread,.55*(y-height)) - out.radius[i];
+      };
+      const site = sites.reduce((a,b)=>cost(a)<cost(b)?a:b);
+      const [x,y,z] = P(site);
+      const width = Math.min(out.radius[site]*.68,R*rng.range(.13,.32));
+      const phase = rng.range(0,6.28);
+      const strands = rng.int(2,4);
+      for (let j = 0; j < strands; j++) {
+        let parent = site;
+        const radius = j ? width*rng.range(.18,.49) : width;
+        const offset = j ? (j%2 ? 1 : -1)*width*rng.range(.88,1.8) : 0;
+        const end = j && rng.chance(.22) ? y*rng.range(.12,.62) : -.28;
+        const steps = Math.max(8,Math.ceil((y-end)/.16));
+        for (let s = 1; s <= steps; s++) {
+          const t = s/steps, h = y+(end-y)*t;
+          const blend = 1-(1-t)**5;
+          const side = blend*(offset + width*.42*Math.sin(phase+t*5+j*.5));
+          const radial = spread + width*(.28*Math.cos(phase+t*8+j)+1.1*t**7);
+          const r = radius*(end<0 ? 1+.52*t**5+.14*Math.cos(phase+6*t) : 1-.8*t);
+          parent = push(x*(1-blend)+blend*dx*radial-dz*side,h,
+            z*(1-blend)+blend*dz*radial+dx*side,parent,r,s>1?1:0);
+        }
+      }
+    }
+  }
   if (p.stiltRoots) {
     const trunk = [];
     for (let i = 0; i < N0; i++) if (out.order[i] === 0 && out.pos[i * 3 + 1] > 0.5 && out.pos[i * 3 + 1] < 2.6) trunk.push(i);

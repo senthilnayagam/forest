@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Environment } from './environment.js';
 import { growTree } from './growth.js';
 import { meshTree, detailFromQuality } from './mesher.js';
-import { barkTextures, leafAtlas } from './textures.js';
+import { barkTextures, leafAtlas, trimPortraitTextures } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
 import { createForestFloor } from './forest-floor.js';
 import { cinematicLeaves } from './cinematic-leaves.js';
@@ -11,8 +11,8 @@ import { modelProfile } from './silhouette.js';
 
 const V = T.Vector3;
 const lightSettings = {
-  Daylight: [9.1, 'clear', -95],
-  'Golden hour': [16.9, 'clear', -18],
+  Daylight: [8.8, 'clear', -87],
+  'Golden hour': [17.2, 'clear', 17],
   Overcast: [11, 'overcast', -60],
 };
 
@@ -42,7 +42,8 @@ export function portrait(canvas) {
   const controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * 0.515;
   controls.autoRotateSpeed = 1.35;
-  let tree, floor, bounds, sk, config, bark, view = 'Front', dirty = true;
+  let tree, floor, bounds, sk, config, bark, banyan, species, crown, view = 'Front', dirty = true;
+  let refreshLeaves;
   let last = performance.now();
   const sun = env.sun;
   sun.shadow.normalBias = 0.012;
@@ -50,12 +51,11 @@ export function portrait(canvas) {
   sun.shadow.radius = 2;
   const update = () => { dirty = true; };
   controls.addEventListener('change', update);
+  controls.addEventListener('end', () => refreshLeaves?.());
 
   function draw(dt = 0) {
     camera.updateMatrixWorld();
     env.update(camera, dt);
-    // Preserve directional contrast beneath the high-luminance procedural sky.
-    scene.environmentIntensity *= config.light === 'Overcast' ? .22 : .12;
     renderer.render(scene, camera);
     dirty = false;
   }
@@ -73,7 +73,8 @@ export function portrait(canvas) {
     const [hours,weather,azOffset] = lightSettings[config.light];
     if (env.hours !== hours || env.weatherName !== weather || env.azOffset !== azOffset) {
       env.setConditions({hours, weather, azOffset});
-      env.fog.density = Math.max(.0038,env.fog.density);
+      // Keep atmospheric perspective on the hills without veiling the crown.
+      env.fog.density = weather === 'clear' ? .0026 : .0045;
       env.envTimer = 0;
       env.placeShadow();
     }
@@ -100,6 +101,12 @@ export function portrait(canvas) {
       centre.y = bounds.max.y * .78;
       dir.set(.32,.38,1);
       d = Math.max(size.z * .68, size.y * .21, .8);
+      if (crown && (sk.palm || ['cypress','eucalyptus','badam','bamboo'].includes(species))) {
+        const span = crown.getSize(new V());
+        crown.getCenter(centre);
+        d = Math.max(span.z*.94,span.x*.82/camera.aspect,span.y*.65,.45);
+        if (species === 'cypress') { centre.y += span.y*.34; d = Math.max(span.z*1.55,span.y*.38); }
+      }
     } else if (view === 'Trunk') {
       const y = Math.min(sk.height * .15, .84);
       centre.set(0,y,0);
@@ -109,12 +116,27 @@ export function portrait(canvas) {
       }
       dir.set(.42,.13,1);
       d = Math.max(sk.radius[0]*7, Math.min(sk.height*.43,3.3),1);
+      if (sk.palm && species !== 'fern') {
+        d = Math.min(d, Math.max(1.45,sk.radius[0]*13));
+        centre.y = Math.min(centre.y,d*.2);
+      }
+      if (species === 'fern') {
+        centre.y = .23;
+        d = 1.85;
+        dir.set(.42,.18,1);
+      }
+      if (banyan) {
+        centre.y = Math.min(sk.height * .23, Math.max(1.35,sk.radius[0]*2.65));
+        d = Math.max(centre.y*5.25, sk.radius[0]*9 / camera.aspect);
+        dir.set(.6,.045,1);
+      }
     }
     controls.target.copy(centre);
     camera.position.copy(centre).addScaledVector(dir.normalize(), d);
     controls.minDistance = .05;
     controls.maxDistance = Math.max(250,d*3);
     controls.update();
+    refreshLeaves?.();
     update();
   }
   function resize() {
@@ -158,30 +180,34 @@ export function portrait(canvas) {
 
   function build(p, settings) {
     const {seed,age,cinema} = settings;
-    const next = growTree(structuredClone(p), age, seed);
-    const lod = meshTree(next, p, detailFromQuality(1), {seed, cinematic:cinema});
-    const detail = cinema && cinematicLeaves(lod,p,seed);
+    species = p.name;
+    banyan = p.name === 'banyan';
+    const next = growTree({...structuredClone(p), banyanColumns:banyan && cinema}, age, seed);
+    const lod = meshTree(next, p, detailFromQuality(1), {seed, cinematic:cinema, foldLeaves:true});
+    refreshLeaves = null;
     const maps = barkTextures(p.bark.style,p.bark.tint,p.bark.depth,cinema ? 1024 : 512);
     const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.flowers || null, cinema ? 2048 : 1024);
     const group = new T.Group();
-    function add(geo,mat) {
+    function add(name,geo,mat) {
       if (!geo?.attributes.position?.count) { geo?.dispose(); mat.dispose(); return; }
       const m = new T.Mesh(geo,mat);
+      m.name = name;
       m.customDepthMaterial = windDepthMaterial(mat.map);
       m.castShadow = m.receiveShadow = true;
       group.add(m);
+      return m;
     }
     const wood = patchWind(new T.MeshStandardMaterial({
       map:maps.map, normalMap:maps.normalMap, roughnessMap:cinema ? roughnessTexture(maps) : null,
       vertexColors:true, envMapIntensity:.42,
     }));
-    add(lod.branches,wood);
-    add(lod.leaves,patchWind(new T.MeshStandardMaterial({
+    add('bark',lod.branches,wood);
+    add('leaves',lod.leaves,patchWind(new T.MeshStandardMaterial({
       map:atlas.map, vertexColors:true, roughness:.84, alphaTest:.48, side:T.DoubleSide, envMapIntensity:.48,
     }),{leaf:true}));
-    add(lod.fruit,patchWind(new T.MeshStandardMaterial({vertexColors:true,roughness:.65})));
-    if (detail) add(detail.geometry, detail.material);
-    const ground = createForestFloor({height:next.height,radius:next.extent,trunkRadius:next.radius[0],seed,species:p.name});
+    add('fruit',lod.fruit,patchWind(new T.MeshStandardMaterial({vertexColors:true,roughness:.65})));
+
+    const ground = createForestFloor({height:next.height,radius:next.extent,trunkRadius:next.radius[0],seed,species:p.name,bark:maps});
     if (tree) {
       scene.remove(tree, floor);
       floor.dispose();
@@ -190,14 +216,32 @@ export function portrait(canvas) {
         m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial.dispose();
       }
     }
+    trimPortraitTextures(maps,atlas);
     sk = next; tree = group; floor = ground; bark = wood;
     scene.add(tree,floor);
+    crown = lod.leaves?.attributes.position?.count ? new T.Box3().setFromBufferAttribute(lod.leaves.attributes.position) : null;
     bounds = new T.Box3().setFromObject(tree);
     bounds.min.y = 0;
     windUniforms.uTreeH.value = sk.height;
     env.fitShadow(bounds.getCenter(new V()),bounds.getSize(new V()).length()*.56);
     look(settings);
     frame();
+    if (cinema) {
+      const detail = cinematicLeaves(lod, p, seed, camera.position);
+      if (detail) {
+        const overlay = add('cinematic_leaves',detail.geometry, detail.material);
+        const eye = camera.position.clone();
+        if (p.leaf.type !== 'frond') refreshLeaves = () => {
+          if (eye.distanceTo(camera.position) < sk.height * .05) return;
+          eye.copy(camera.position);
+          const replacement = cinematicLeaves(lod, p, seed, eye);
+          overlay.geometry.dispose();
+          overlay.geometry = replacement.geometry;
+          replacement.material.dispose();
+          update();
+        };
+      }
+    }
     const shape = profile();
     const triangles = tree.children.reduce((n,m)=>n+(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3,0);
     return {height:bounds.max.y, triangles, shape};
@@ -218,5 +262,9 @@ export function portrait(canvas) {
       update();
     }
   }
-  return {build,look,frame,still,rotate(on){controls.autoRotate=on;}};
+  async function exportAsset(format, name) {
+    const { exportPortrait } = await import('./portrait-export.js');
+    return exportPortrait(tree, floor, format, name);
+  }
+  return {build,look,frame,still,exportAsset,rotate(on){controls.autoRotate=on;}};
 }

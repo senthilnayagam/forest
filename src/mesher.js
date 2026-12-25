@@ -59,6 +59,7 @@ export function meshTree(sk, p, detail, opts = {}) {
   const { chains, chainOf, posAlong } = sk._chains || (sk._chains = buildChains(sk));
   const P = (i) => [sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]];
   const r0 = sk.radius[0];
+  const banyan = p.name === 'banyan';
   const H = Math.max(1, sk.height);
   const minR = r0 * detail.minRadiusFrac;
   const barkScale = p.bark.scale || 1;
@@ -99,6 +100,7 @@ export function meshTree(sk, p, detail, opts = {}) {
   // how many internodes of each chain are actually drawn at this detail
   // (thin chains are dropped and others cut short); leaves and fruit on
   // undrawn wood are re-anchored onto drawn wood below
+  const leafPaths = !countOnly && detail.pathSkip === 1 && p.showLeaves ? [] : null;
   const drawnK = new Int32Array(chains.length);
 
   for (let c = 0; c < chains.length; c++) {
@@ -112,7 +114,7 @@ export function meshTree(sk, p, detail, opts = {}) {
     // the parent's wood (a co-dominant limb is as wide as its parent, and an
     // open ring poking through the bark read as a flat plank)
     let pts = [par >= 0 ? P(par) : [0, -0.35, 0]];
-    if (par >= 0 && sk.parent[par] >= 0) {
+    if (par >= 0 && sk.parent[par] >= 0 && !(banyan && first >= sk.rootStart)) {
       // root the side branch a little way down inside the parent's axis so
       // thick forks blend into a crotch instead of sitting on a knob
       const gp = P(sk.parent[par]), pp = pts[0];
@@ -181,6 +183,18 @@ export function meshTree(sk, p, detail, opts = {}) {
       np.push(pts[pts.length - 1]); nr.push(rad[rad.length - 1]); nl.push(light[light.length - 1]);
       pts = np; rad = nr; light = nl;
     }
+    // Save the actual twig path after fork inset, relaxation and subdivision.
+    // Subsequent decorative rings interpolate on these same segments.
+    if (leafPaths && first < (sk.rootStart ?? sk.count)) {
+      const bends = new Float32Array(pts.length);
+      let distance = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k];
+        if (k) distance += Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+        bends[k] = bendAt(c, distance);
+      }
+      leafPaths[c] = { pts, bends, steps: (pts.length - 1) / drawnK[c] };
+    }
     // trunk gets extra rings near the ground for the root flare
     const isTrunk = c === 0;
     if (isTrunk && p.flare > 0 && detail.quality > 0.3) {
@@ -207,12 +221,13 @@ export function meshTree(sk, p, detail, opts = {}) {
     const segFloor = detail.quality > 0.3 ? (rFirst > 0.05 ? 8 : rFirst > 0.02 ? 6 : rFirst > 0.008 ? 4 : 3) : 3;
     let segs = Math.max(3, Math.min(detail.radialMax, Math.max(segFloor, Math.round(detail.radialMax * Math.pow(rFirst / r0, 0.45)))));
     // the trunk carries the buttress ridges: give it enough sides to show them
-    if (c === 0 && detail.quality > 0.5) segs = Math.max(segs, Math.round(16 + 16 * detail.quality));
+    if (c === 0 && detail.quality > 0.5) segs = Math.max(segs, Math.round(16 + 40 * detail.quality));
+    if (banyan && detail.quality > .75) segs = Math.max(segs, isTrunk ? 96 : first >= sk.rootStart ? 14 : 0);
     // Optional portrait geometry. Culm joints and leaf scars need narrow
     // rings on either side of a node to catch light at grazing angles.
     const culm = p.form === 'bamboo' && sk.order[first] === 1;
-    const ringed = opts.cinematic && (culm || (isTrunk && p.form === 'palm' && p.name !== 'banana'));
-    const sculpt = opts.cinematic && !ringed && p.form !== 'palm' && p.form !== 'bamboo' && rFirst > 0.018;
+    const ringed = (opts.cinematic || detail.quality > .9) && (culm || (isTrunk && p.form === 'palm' && !['banana','fern','papaya'].includes(p.name)));
+    const sculpt = (opts.cinematic || detail.quality > .75) && !ringed && p.form !== 'palm' && p.form !== 'bamboo' && rFirst > 0.018;
     if (ringed) {
       segs = Math.max(segs, culm ? 12 : 36);
       const np = [], nr = [], nl = [];
@@ -231,7 +246,7 @@ export function meshTree(sk, p, detail, opts = {}) {
     }
     const rings = pts.length;
     if (countOnly) {
-      tris += (rings - 1) * segs * 2 + (detail.tipCap ? segs : 0) + (c > 0 ? segs : 0);
+      tris += (rings - 1) * segs * 2 + (detail.tipCap ? segs : 0) + (c > 0 && rad[0] > minR ? segs : 0);
       continue;
     }
     // parallel-transport frames
@@ -281,8 +296,16 @@ export function meshTree(sk, p, detail, opts = {}) {
           // root flare: a shorter, steeper skirt split into buttress ridges
           // (the old profile rose ~2 m on big trees and read as a tent)
           const fl = Math.exp(-h / Math.max(0.15, Math.min(r0 * 1.3, 1.0)));
-          const ridge = Math.pow(Math.abs(Math.sin(th * buttressN * 0.5 + 0.7)), 3.0);
-          rr = r * (1 + p.flare * fl * (0.45 + p.buttress * 2.0 * ridge));
+          const ridge = Math.pow(Math.abs(Math.sin(th * buttressN * 0.5 + 0.7 + .18*h)), 2.5);
+          // Keep a continuous cylindrical core even on strongly buttressed species.
+          const buttress = Math.min(1.6, p.buttress) * (p.name === 'kapok' ? .99 : .64);
+          rr = r * (1 + p.flare * fl * (.28 + buttress * ridge));
+          if (banyan) {
+            // The supporting columns carry the outer spread. Keep the central
+            // bole rounded instead of stretching the bark across tall fins.
+            const folds = Math.sin(9*th + .8*h) + .5*Math.sin(15*th - h);
+            rr = r * (1 + fl * p.flare * (.18 + .22 * ridge) + .052 * folds);
+          }
           rr *= 1 + 0.04 * Math.sin(th * 3 + pts[i][1] * 2.1) * Math.min(1, r0 * 8);
           groundAO = 0.6 + 0.4 * Math.min(1, h / 0.6);
         }
@@ -321,10 +344,11 @@ export function meshTree(sk, p, detail, opts = {}) {
           if (l > 1e-9) { nrm[k] = nx / l; nrm[k + 1] = ny / l; nrm[k + 2] = nz / l; }
         }
     }
+    // Step around the ring before advancing along the stem so faces point out.
     for (let i = 0; i < rings - 1; i++)
       for (let j = 0; j < segs; j++) {
         const a = base + i * (segs + 1) + j, b = a + segs + 1;
-        idx.push(a, b, a + 1, b, b + 1, a + 1);
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
         tris += 2;
       }
     // close the start of a side branch with a cone pointing back into the
@@ -339,7 +363,7 @@ export function meshTree(sk, p, detail, opts = {}) {
       wind.push(chainBaseBend[c], phase, 0, 0);
       for (let j = 0; j < segs; j++) {
         const a = base + j;
-        idx.push(a + 1, capI, a);
+        idx.push(a + 1, a, capI);
         tris++;
       }
     }
@@ -355,7 +379,7 @@ export function meshTree(sk, p, detail, opts = {}) {
       wind.push(bendAt(c, along), phase, 0, 0);
       for (let j = 0; j < segs; j++) {
         const a = base + last * (segs + 1) + j;
-        idx.push(a, tipI, a + 1);
+        idx.push(a, a + 1, tipI);
         tris++;
       }
     }
@@ -421,14 +445,14 @@ export function meshTree(sk, p, detail, opts = {}) {
       }
       for (let j = 0; j < 3; j++) {
         const j2 = (j + 1) % 3;
-        idx.push(base + j, base + 3 + j, base + j2, base + j2, base + 3 + j, base + 3 + j2);
+        idx.push(base + j, base + j2, base + 3 + j, base + j2, base + 3 + j2, base + 3 + j);
       }
     }
   }
 
   const branchTris = tris;
   const anchorOf = countOnly ? null : makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs, stubOf);
-  const lctx = { chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer', anchorOf };
+  const lctx = { folded: opts.foldLeaves && detail.quality > .75, leafPaths, chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer', anchorOf };
   const L = buildLeaves(sk, p, detail, lctx);
   tris += L.tris;
   const F = buildFruit(sk, p, detail, lctx);
@@ -527,6 +551,12 @@ function buildLeaves(sk, p, detail, ctx) {
   const autumn = ctx.season === 'autumn' && lf.type === 'broad';
   const d = new THREE.Vector3(), side = new THREE.Vector3(), nn = new THREE.Vector3(), out2 = new THREE.Vector3(), tmpDir = new THREE.Vector3();
   const corner = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
+  // Keep the four original corners first for the cinematic blade sampler.
+  //   3 7 2
+  //   8 6 5
+  //   0 4 1
+  if (ctx.folded) corner.push([0,0], [.5,.5], [0,.5], [0,1], [-.5,.5]);
+  const grid = [0,4,6, 0,6,8, 4,1,5, 4,5,6, 8,6,7, 8,7,3, 6,5,2, 6,2,7];
   for (let i = 1; i < N; i++) {
     const age = sk.seasons - sk.birth[i];
     if (age >= lf.leafAge) continue;
@@ -548,14 +578,23 @@ function buildLeaves(sk, p, detail, ctx) {
       const h = (hashSeed(i, k, 'k') % 10000) / 10000;
       if (h > keep) continue;
       out.count++;
-      out.tris += 2;
+      out.tris += ctx.folded ? 8 : 2;
       if (ctx.countOnly) continue;
       // A retained spray keeps its orientation and colour across LODs.
       rng.reset(hashSeed(ctx.seed, i, k, 'spray'));
       const t = rng.next();
+      const path = !anc && ctx.leafPaths?.[ch];
+      const u = path ? (ctx.posAlong[i] + t) * path.steps : 0;
+      const j0 = Math.floor(u), fraction = u - j0;
       let px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, pz = a[2] + (b[2] - a[2]) * t;
       // sprig direction: along the twig, splayed sideways, drooping
       d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      if (path) {
+        const start = path.pts[j0], end = path.pts[j0 + 1];
+        px = start[0] + (end[0] - start[0]) * fraction;
+        py = start[1] + (end[1] - start[1]) * fraction;
+        pz = start[2] + (end[2] - start[2]) * fraction;
+      }
       if (anc) {
         // twig not drawn at this detail: sit on the drawn wood's surface,
         // spread a little along it, and point out toward the original spot
@@ -603,25 +642,38 @@ function buildLeaves(sk, p, detail, ctx) {
       // normal: bend toward crown-outward for soft canopy shading
       const bn = new THREE.Vector3().copy(nn).multiplyScalar(0.35).addScaledVector(out2, 0.65).normalize();
       const vb = pos.length / 3;
-      const bend = ctx.bendAt(ch, (ctx.chainLen[ch] * (anc ? anc.along : ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
+      const bend = path
+        ? THREE.MathUtils.lerp(path.bends[j0], path.bends[j0 + 1], fraction)
+        : ctx.bendAt(ch, (ctx.chainLen[ch] * (anc ? anc.along : ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
       // Pin the stem to its twig. Curl only the outer edge of the spray,
       // with a slight twist so adjacent cards catch the light differently.
       const curl = rng.signed() * 0.12;
       const twist = rng.signed() * 0.18;
-      for (let q = 0; q < 4; q++) {
+      const cup = ctx.folded ? rng.range(.055, .145) : 0;
+      const arch = ctx.folded ? rng.range(.035, .105) : 0;
+      const phase = ctx.folded ? rng.next() * TAU : 0;
+      for (let q = 0; q < corner.length; q++) {
         const [cxq, cyq] = corner[q];
-        const fold = cyq * s * (curl + cxq * twist);
+        // Parabolic midrib with downturned margins. The bottom row stays
+        // straight so the painted stalk meets the twig at the exact centre.
+        const slope = curl + cxq * twist - 4 * cup * cxq * cxq;
+        const fold = cyq * s * (slope + 4 * arch * (1 - cyq));
         pos.push(
           px + side.x * cxq * s + d.x * cyq * s + nn.x * fold,
           py + side.y * cxq * s + d.y * cyq * s + nn.y * fold,
           pz + side.z * cxq * s + d.z * cyq * s + nn.z * fold,
         );
-        nrm.push(bn.x, bn.y, bn.z);
+        // Shade the curled tip separately, preserving the stem position.
+        const normal = bn.clone().addScaledVector(d, ctx.folded ? -slope - 4*arch*(1-2*cyq) : -cyq*slope)
+          .addScaledVector(side, -cyq*(twist - 8*cup*cxq)).normalize();
+        nrm.push(normal.x, normal.y, normal.z);
         uv.push(u0 + (cxq + 0.5) * 0.5, v0 + cyq * 0.5);
-        col.push(c.r, c.g, c.b);
-        wind.push(bend + 0.15, ctx.chainPhase[ch], cyq * (0.6 + 0.4 * rng.next()), rng.next() * TAU);
+        const value = .81 + .27 * cyq;
+        col.push(c.r*value, c.g*value, c.b*value);
+        wind.push(bend + cyq * 0.15, ctx.chainPhase[ch], cyq * (0.6 + 0.4 * rng.next()), ctx.folded ? phase : rng.next() * TAU);
       }
-      idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+      if (ctx.folded) for (const offset of grid) idx.push(vb + offset);
+      else idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
     }
   }
   if (ctx.countOnly) return out;
@@ -798,7 +850,7 @@ function buildFans(sk, p, detail, ctx, out) {
     const cell = f % 3, cu = (cell % 2) * 0.5 + 0.25, cv = (cell < 2 ? 0.5 : 0) + 0.25;
     const ph = az * 3.1;
     // petiole: thin quad
-    const pw = sk.radius[top] * 0.25 + 0.03;
+    const pw = sk.radius[top] * (pap ? .09 : .16) + (pap ? .006 : .014);
     const i0 = push(base.clone().addScaledVector(a1, -pw), nn, cu - 0.005, cv, c, [0.15, ph, 0, 0]);
     const i1 = push(base.clone().addScaledVector(a1, pw), nn, cu + 0.005, cv, c, [0.15, ph, 0, 0]);
     const i2 = push(P.clone().addScaledVector(a1, pw * 0.6), nn, cu + 0.005, cv, c, [0.7, ph, 0, 0]);
@@ -810,9 +862,11 @@ function buildFans(sk, p, detail, ctx, out) {
       const ids = [];
       for (let k = 0; k <= K; k++) {
         const th = -Math.PI * 0.85 + (k / K) * Math.PI * 1.7;
-        const pleat = (k % 2 ? 1 : -1) * 0.07 * r * R;
+        const pleat = (k % 2 ? 1 : -1) * (pap ? .025 : .095) * r * R;
         const v = P.clone().addScaledVector(a1, Math.sin(th) * r * R).addScaledVector(a2, Math.cos(th) * r * R).addScaledVector(nn, pleat - r * r * R * 0.12);
-        ids.push(push(v, nn, cu + Math.sin(th) * r * 0.24, cv + Math.cos(th) * r * 0.24, c, [0.7 + r * 0.7, ph, r * 0.5, rng.next() * 6.28]));
+        const face = nn.clone().addScaledVector(a1, (k % 2 ? 1 : -1) * (pap ? .12 : .34) * Math.cos(th))
+          .addScaledVector(a2,.28*r).normalize();
+        ids.push(push(v, face, cu + Math.sin(th) * r * 0.24, cv + Math.cos(th) * r * 0.24, c, [0.7 + r * 0.7, ph, r * 0.5, rng.next() * 6.28]));
       }
       return ids;
     };

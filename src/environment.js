@@ -27,6 +27,12 @@ export class Environment {
     u.mieDirectionalG.value = 0.82;
     // Forest already renders a weather-driven cloud and star dome.
     u.cloudCoverage.value = 0;
+    // Expose the visible atmosphere separately from the tree. Keep the HDR
+    // sky used for reflections independent of this display adjustment.
+    u.skyGain = { value: new THREE.Color() };
+    this.sky.material.fragmentShader = 'uniform vec3 skyGain;\n' +
+      this.sky.material.fragmentShader.replace('#include <tonemapping_fragment>',
+        'gl_FragColor.rgb *= skyGain;\n#include <tonemapping_fragment>');
     scene.add(this.sky);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3.2);
@@ -46,6 +52,8 @@ export class Environment {
     this.envScene = new THREE.Scene();
     this.envSky = new Sky();
     this.envSky.material.uniforms.cloudCoverage.value = 0;
+    // Direct sunlight already comes from the shadow-casting directional light.
+    this.envSky.material.uniforms.showSunDisc.value = 0;
     this.envSky.scale.setScalar(1000);
     this.envScene.add(this.envSky);
 
@@ -294,23 +302,29 @@ export class Environment {
     for (const k of ['sunPosition', 'rayleigh', 'mieCoefficient', 'mieDirectionalG'])
       this.envSky.material.uniforms[k].value = sk[k].value;
 
-    // colour of direct light: white at noon, amber near the horizon, cool moonlight
+    // Linear RGB. Cloud cover softens the warm cast of the low sun.
     const low = smooth(40, 0, elev);
-    const sunCol = new THREE.Color(1, 0.97, 0.92).lerp(new THREE.Color(1, 0.55, 0.25), low * low);
+    const warmth = low * (1 - W.cover * W.cover);
+    sk.skyGain.value.setRGB(.34, .43, .56)
+      .lerp(new THREE.Color(.69, .41, .24), warmth)
+      .lerp(new THREE.Color(1, 1, 1), night);
+    const sunCol = new THREE.Color(1, .91, .77).lerp(new THREE.Color(1, .45, .14), warmth)
+      .lerp(new THREE.Color(.91, .95, 1), W.cover * W.cover);
     const moonCol = new THREE.Color(0.55, 0.65, 0.95);
     const daylight = smooth(-4, 6, elev);
     const lightCol = elev > -1 ? sunCol : moonCol;
-    let I = elev > -1 ? 3.4 * smooth(-1, 10, elev) : 0.8 * smooth(-1, -8, elev);
+    let I = elev > -1 ? 3.4 * (1 + .27 * warmth) * smooth(-1, 10, elev) : 0.8 * smooth(-1, -8, elev);
     I *= elev > -1 ? W.sun : Math.max(0.15, W.sun * 1.5);
     this.sun.color.copy(lightCol);
     this.sun.intensity = I;
     this.sun.shadow.intensity = W.shadow;
     // ambient: sky dome
-    const hemiI = (0.22 + 0.55 * daylight) * W.hemi * (1 - 0.55 * night);
+    // Low sunlight needs some diffuse sky fill on the shaded side of the tree.
+    const hemiI = (0.22 + (0.55 + .32 * warmth) * daylight) * W.hemi * (1 - 0.55 * night);
     this.hemi.intensity = hemiI;
     this.hemiBase = hemiI;
     this.hemi.color.set(0xcadaf2).lerp(new THREE.Color(0xffc9a0), low * 0.4 * daylight).lerp(new THREE.Color(0x2a3a66), night);
-    this.hemi.groundColor.set(0x4a4030).lerp(new THREE.Color(0x0c0e14), night);
+    this.hemi.groundColor.set(0x726044).lerp(new THREE.Color(0x0c0e14), night);
     // fog
     const fogc = new THREE.Color(W.fogTint).lerp(new THREE.Color(0xe0a878), low * 0.55 * daylight * (1 - W.dark));
     fogc.multiplyScalar(0.12 + 0.88 * daylight).lerp(new THREE.Color(0x0a0f1a), night * 0.8);
@@ -389,7 +403,10 @@ export class Environment {
       this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 1000);
       this.scene.environment = this.envRT.texture;
     }
-    this.scene.environmentIntensity = 0.35 * (this.hemiBase ?? 1) / 0.75 * (1 - 0.8 * this.night);
+    // The hemisphere supplies diffuse fill. The clear-sky PMREM is especially
+    // bright in heavy haze and cannot represent the opaque cloud layer.
+    const skyFill = .058 - .033 * this.W.cover + (this.weatherName === 'overcast' ? .018 : 0);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(skyFill, .009 * this.W.hemi, this.night);
     windUniforms.uSunDirView.value.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
     this.shared.uFogDensity.value = this.fog.density;
   }

@@ -288,18 +288,21 @@ function barkStyle(style, seed) {
       };
     }
     case 'pine': case 'spruce': case 'poplar': {
-      const cells = style === 'spruce' ? makeCells(seed, 10, 16) : style === 'poplar' ? makeCells(seed, 6, 5, 0.6) : makeCells(seed, 6, 8);
-      const plate = style === 'pine' ? hex('#9a5a36') : style === 'spruce' ? hex('#6b5442') : hex('#8f9184');
-      const crack = style === 'poplar' ? hex('#3c3b36') : hex('#2c221c');
-      const top = style === 'pine' ? hex('#b97a4e') : style === 'spruce' ? hex('#7d6857') : hex('#a4a698');
-      return (u, v) => {
-        const [f1, f2, id] = cells(u, v);
-        const edge = f2 - f1;
-        const k = style === 'poplar' ? smooth(0.0, 0.12, edge) : smooth(0.02, 0.18, edge);
-        const h = k * (0.7 + 0.3 * id) + fine(u, v) * 0.1;
-        let c = mix(crack, mix(plate, top, id * 0.7 + n1(u, v) * 0.3), k);
-        if (style === 'poplar') c = mix(c, hex('#b8bcae'), smooth(0.4, 0.8, n1(u, v)) * 0.5 * k);
-        return { h, c };
+      // Layer interrupted, vertically elongated scales instead of a regular
+      // polygon lattice. All warps repeat on the same tile boundaries.
+      const pine = style === 'pine', poplar = style === 'poplar';
+      const cells = makeCells(seed, poplar ? 17 : 13, poplar ? 4 : 8);
+      const fibres = makeFbm(seed+81, 27, 4, 3);
+      const plate = hex(pine ? '#725342' : poplar ? '#878779' : '#655444');
+      const crack = hex(poplar ? '#605e52' : '#443329');
+      const top = hex(pine ? '#a87858' : poplar ? '#b3b5a6' : '#91806d');
+      return (u,v) => {
+        const grain = fibres(u,v), n = n1(u,v), speck = fine(u,v);
+        const [f1,f2,id] = cells(u + .13*n + .022*speck, v + .08*grain);
+        const k = smooth(.01,.21,f2-f1 + .15*(speck-.5));
+        const split = (1-k) * smooth(.22,.7,grain*.6+n*.4);
+        const c = mix(mix(plate,top,id*.4+grain*.4+speck*.2),crack,split);
+        return {h:.34+.35*grain+.16*speck-.34*split,c};
       };
     }
     case 'birch': {
@@ -320,7 +323,7 @@ function barkStyle(style, seed) {
       return (u, v) => {
         const [f1, , id] = len(u, v);
         const dash = id > 0.4 ? smooth(0.35, 0.12, f1) : 0;
-        const base = mix(hex('#5a2a22'), hex('#7d4135'), n1(u, v) * 0.7 + fine(u, v) * 0.3);
+        const base = mix(hex('#543b34'), hex('#78594d'), n1(u, v) * 0.7 + fine(u, v) * 0.3);
         const c = mix(base, hex('#a88a70'), dash * 0.8);
         return { h: 0.5 + dash * 0.25 + fine(u, v) * 0.05, c };
       };
@@ -337,9 +340,9 @@ function barkStyle(style, seed) {
       const strips = makeFbm(seed + 4, 40, 1, 3);
       const strips2 = makeFbm(seed + 6, 24, 2, 3);
       return (u, v) => {
-        const s = strips(u, v) * 0.6 + strips2(u, v) * 0.4;
+        const s = strips(u, v) * 0.34 + strips2(u, v) * 0.36 + n1(u,v)*.3;
         const k = smooth(0.35, 0.65, s);
-        const c = mix(hex('#3a2a20'), hex('#8a644a'), k * 0.9 + fine(u, v) * 0.1);
+        const c = mix(hex('#514439'), hex('#8d7963'), k * 0.72 + fine(u, v) * 0.28);
         return { h: k, c };
       };
     }
@@ -377,12 +380,25 @@ function barkStyle(style, seed) {
         return { h: 0.55 + edge * 0.15 + fine(u, v) * 0.05, c: mix(mix(c, hex('#6a6050'), 0.4), c, edge) };
       };
     }
+    case 'papaya': {
+      // Staggered oval leaf scars on a smooth green-grey stem.
+      const base = hex('#859265'), pale = hex('#bdb899'), edge = hex('#62563f');
+      return (u,v) => {
+        const row = v*6, y = row%1-.5;
+        const x = (u*3+Math.floor(row)*.5)%1-.5;
+        const d = Math.hypot(x*2.9,(y+.8*x*x)*4.6);
+        const scar = smooth(1.08,.82,d) * (.55+.4*n1(u,v));
+        const c = mix(mix(base,pale,n1(u,v)*.65),mix(pale,edge,smooth(.4,.94,d)),scar);
+        return {h:.5+.08*fine(u,v)+.19*scar,c};
+      };
+    }
     case 'date': {
       // diamond pattern of old leaf bases
       return (u, v) => {
-        const a = (u * 8 + v * 6) % 1, b = (u * 8 - v * 6 + 10) % 1;
+        const drift = n1(u,v)*.58 + fine(u,v)*.18;
+        const a = (u * 6 + v * 5 + drift) % 1, b = (u * 6 - v * 5 + 10 + drift) % 1;
         const d = Math.min(Math.abs(a - 0.5), Math.abs(b - 0.5));
-        const k = smooth(0.0, 0.18, d);
+        const k = .27 + .73*smooth(.01, .22, d + .1*(fine(u,v)-.5));
         const c = mix(hex('#3a2e22'), mix(hex('#7a6248'), hex('#9a7e5c'), n1(u, v)), k);
         return { h: k, c };
       };
@@ -443,14 +459,21 @@ const barkCache = new Map();
 export function barkTextures(style, tint = '#ffffff', depth = 1, size = 512) {
   const key = `${style}|${tint}|${depth}|${size}`;
   if (barkCache.has(key)) return barkCache.get(key);
-  const fn = barkStyle(style, hashSeed('bark', style));
+  const seed = hashSeed('bark',style);
+  const fn = barkStyle(style,seed);
+  const variation = makeFbm(seed+271, 7, 3, 3);
+  const fibres = makeFbm(seed+272, 53, 8, 2);
   const N = size;
   const H = new Float32Array(N * N);
   const col = new Uint8ClampedArray(N * N * 4);
   const t = hex(tint);
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
-      const { h, c } = fn(x / N, y / N);
+      const u = x/N, v = y/N;
+      const mottling = variation(u,v)-.5, streak = fibres(u,v)-.5;
+      const sample = fn((u+.038*mottling+.008*streak+1)%1, (v+.025*mottling+1)%1);
+      const h = sample.h + .085*streak;
+      const c = sample.c.map(channel=>channel*(1+.42*mottling+.28*streak));
       const i = y * N + x;
       H[i] = h;
       if (fn.raw) {
@@ -478,7 +501,7 @@ export function barkTextures(style, tint = '#ffffff', depth = 1, size = 512) {
     }
   normalizeAlbedo(col);
   const nrm = new Uint8ClampedArray(N * N * 4);
-  const s = 9 * depth;
+  const s = 6.5 * Math.sqrt(depth);
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const l = H[y * N + ((x - 1 + N) % N)], r = H[y * N + ((x + 1) % N)];
@@ -580,6 +603,11 @@ function leafOutline(shape, len, wid, rng) {
       case 'badam':
         // obovate: narrow wedge base, broadest near the tip, blunt apex
         return wid * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.9)), 0.75) * (0.35 + 0.65 * Math.min(1, t * 1.6));
+      case 'poplar': {
+        // Broad deltoid base, toothed margins and a fine point.
+        const taper = t < 0.18 ? Math.pow(t / 0.18, 0.42) : (1 - t) / 0.82;
+        return wid * taper * (1 - 0.055 * Math.abs(Math.sin(37 * t)));
+      }
       case 'oak': {
         const base = Math.sin(Math.PI * Math.pow(t, 0.9)) * (0.55 + 0.45 * t);
         const lobes = 0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * 4.5));
@@ -691,7 +719,7 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
   if (type === 'needle' && shape === 'casuarina') {
     // drooping, jointed green strands hanging from a twig
     ctx.strokeStyle = twig; ctx.lineWidth = S * 0.012;
-    ctx.beginPath(); ctx.moveTo(S * 0.5, S * 0.98); ctx.lineTo(S * 0.5, S * 0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(S * 0.5, S); ctx.lineTo(S * 0.5, S * 0.55); ctx.stroke();
     for (let i = 0; i < 46; i++) {
       const x0 = S * (0.5 + rng.signed() * 0.05), y0 = S * (0.55 + rng.next() * 0.4);
       const ang = rng.signed() * 0.5;
@@ -709,7 +737,7 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     // twig up the middle, needles around it
     ctx.strokeStyle = twig;
     ctx.lineWidth = S * 0.018;
-    const axis = sprigAxis(ctx, S, 0.98, 0.06, rng.signed() * 0.085, rng.signed() * 0.075);
+    const axis = sprigAxis(ctx, S, 1, 0.06, rng.signed() * 0.085, rng.signed() * 0.075);
     const n = long ? 105 : 160;
     for (let i = 0; i < n; i++) {
       const t = Math.pow(rng.next(), 0.9);
@@ -758,18 +786,20 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
           }
         } else {
           // long strap leaflet, angled toward the tip, slight sag
-          const len = half * (0.9 + rng.next() * 0.12);
-          const ang = sg * (1.05 + rng.signed() * 0.08);
+          const len = half * (.74 + rng.next() * .32);
+          const ang = sg * (1.04 + rng.signed() * .19);
           const ex = S * 0.5 + Math.sin(ang) * len, ey = y - Math.cos(ang) * len * 0.55;
           const g = ctx.createLinearGradient(S * 0.5, y, ex, ey);
           g.addColorStop(0, shade(color, tone * 0.85));
           g.addColorStop(1, shade(color, tone * 1.12, 0.01));
-          ctx.strokeStyle = g;
-          ctx.lineWidth = S * 0.02 * (1 - t * 0.4);
+          const mid = (ex + S*.5)*.5, sag = len*rng.range(-.09,.1);
+          const w = S*.021*(1-t*.51)*rng.range(.72,1.16);
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.moveTo(S * 0.5, y);
-          ctx.quadraticCurveTo(S * 0.5 + Math.sin(ang) * len * 0.5, y - Math.cos(ang) * len * 0.45, ex, ey);
-          ctx.stroke();
+          ctx.moveTo(S*.5,y-.25*w);
+          ctx.quadraticCurveTo(mid,(y+ey)*.5+sag-w,ex,ey);
+          ctx.quadraticCurveTo(mid,(y+ey)*.5+sag+w,S*.5,y+.25*w);
+          ctx.closePath(); ctx.fill();
         }
       }
     }
@@ -780,37 +810,46 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     const frond = (x, y, ang, len, depth) => {
       const steps = Math.max(4, Math.floor(len / (S * 0.018)));
       let px = x, py = y;
+      let nextFork = 3, sign = rng.next() < 0.5 ? -1 : 1;
+      const drift = rng.signed() * 0.27;
       for (let i = 0; i < steps; i++) {
         const t = i / steps;
+        ang += drift / steps;
         const w = S * 0.022 * (1 - t * 0.6) * (depth ? 0.8 : 1);
         ctx.fillStyle = shade(color, 0.8 + rng.next() * 0.4);
         ctx.beginPath();
         ctx.ellipse(px, py, w, w * 1.6, ang, 0, Math.PI * 2);
         ctx.fill();
-        if (depth < 2 && i > 1 && i % 3 === 0) {
-          const s = i % 6 === 0 ? 1 : -1;
-          frond(px, py, ang + s * 0.7, len * 0.45, depth + 1);
+        if (depth < 2 && i === nextFork) {
+          const fork = ang + sign * rng.range(0.43, 0.91);
+          const reach = len * rng.range(0.36, 0.56) * (1 - 0.76 * t);
+          frond(px, py, fork, Math.min(reach, (py - S * 0.025) / Math.max(0.1, Math.cos(fork))), depth + 1);
+          nextFork += 2 + Math.floor(rng.next() * 3);
+          sign *= -1;
         }
         px += Math.sin(ang) * (len / steps);
         py -= Math.cos(ang) * (len / steps);
       }
     };
-    frond(S * 0.5, S * 0.97, rng.signed() * 0.1, S * 0.9, 0);
+    frond(S * 0.5, S * 0.99, rng.signed() * 0.1, S * 0.9, 0);
     return;
   }
   if (shape === 'acacia' || shape === 'gulmohar' || shape === 'babool' || shape === 'khejri' || shape === 'jacaranda' || shape === 'raintree' || shape === 'copperpod') {
     // bipinnate: pinnae with many tiny leaflets (rain tree: fewer, larger)
     const big = shape === 'raintree' ? 1.7 : shape === 'copperpod' ? 1.15 : 1;
-    const nl = shape === 'raintree' ? 6 : 10;
+    const [leaflets, tiers, spread] = {
+      raintree: [6, 4, 1.04], copperpod: [9, 6, 1.16], acacia: [8, 5, 1.25],
+      gulmohar: [13, 8, 1.32], babool: [7, 4, 1.08], khejri: [8, 3, 0.92], jacaranda: [11, 7, 1.19],
+    }[shape];
     ctx.strokeStyle = twig;
     ctx.lineWidth = S * 0.012;
-    const axis = sprigAxis(ctx, S, 0.98, 0.2, rng.signed() * 0.095, rng.signed() * 0.12);
-    const pairs = [6, 5, 7, 6][variant];
+    const axis = sprigAxis(ctx, S, 1, 0.2, rng.signed() * 0.095, rng.signed() * 0.12);
+    const pairs = tiers + [0, -1, 1, 0][variant];
     for (let p = 0; p < pairs; p++) {
       const f = p / (pairs - 1);
       const [x0, y0] = axis(0.15 + 0.85 * f);
       for (const s of [-1, 1]) {
-        const ang = s * (1.11 - 0.19 * f + rng.signed() * 0.15);
+        const ang = s * (spread - 0.19 * f + rng.signed() * 0.15);
         // Reserve room for the upper leaflet of the last pair so the
         // adjacent atlas cell never clips a spray into a straight line.
         const room = y0 - S * (0.015 + 0.048 * big);
@@ -820,8 +859,8 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
         ctx.beginPath(); ctx.moveTo(x0, y0);
         const ex = x0 + Math.sin(ang) * len, ey = y0 - Math.cos(ang) * len;
         ctx.lineTo(ex, ey); ctx.stroke();
-        for (let k = 1; k < nl; k++) {
-          const t = k / nl;
+        for (let k = 1; k < leaflets; k++) {
+          const t = k / leaflets;
           const lx = x0 + Math.sin(ang) * len * t, ly = y0 - Math.cos(ang) * len * t;
           for (const s2 of [-1, 1]) {
             ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.3);
@@ -836,7 +875,7 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
   }
   if (PINNATE[shape]) return drawPinnate(ctx, S, PINNATE[shape], color, rng, variant);
   if (shape === 'bael' || shape === 'palash' || shape === 'rubber') return drawTrifoliate(ctx, S, shape, color, rng, variant);
-  if (shape === 'semal') return drawPalmate(ctx, S, color, rng, variant);
+  if (shape === 'semal' || shape === 'kapok') return drawPalmate(ctx, S, color, rng, variant, shape);
   // broadleaf sprig: twig with leaves alternating along it
   const cfg = BROAD[shape];
   const nLeaves = cfg ? (variant === 3 ? 1 : cfg.n + (variant % 2)) : shape === 'willow' ? 7 : shape === 'olive' ? 7 : variant === 3 ? 1 : 3 + (variant % 3);
@@ -998,23 +1037,26 @@ const PINNATE = {
   // pungam: 2–3 pairs of broad glossy leaflets and a terminal one
   pungam: { pairs: 3, len: 0.2, w: 0.1, terminal: true, rach: 0.8, ang: 0.85 },
 };
-function drawPalmate(ctx, S, color, rng, variant) {
-  // semal: 5–7 leaflets radiating from the tip of a long petiole
-  const n = variant === 3 ? 1 : 2;
-  for (let k = 0; k < n; k++) {
-    ctx.save();
-    ctx.translate(S * 0.5, S); ctx.rotate(n === 1 ? 0 : (k ? 0.35 : -0.35));
-    const pet = S * 0.35;
-    ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = S * 0.01;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -pet); ctx.stroke();
-    const m = 5 + (k % 2) * 2;
-    for (let i = 0; i < m; i++) {
-      const a = Math.PI + (i / (m - 1) - 0.5) * 2.4;
-      const len = S * (n === 1 ? 0.5 : 0.36) * (1 - Math.abs(i / (m - 1) - 0.5) * 0.5);
-      drawBlade(ctx, 0, -pet, a, len, len * 0.26, 'leaflet', [shade(color, 1.05), shade(color, 0.85)], shade(color, 1.25), rng);
-    }
-    ctx.restore();
+function drawPalmate(ctx, S, color, rng, variant, shape) {
+  const count = shape === 'kapok' ? [7,5,7,7][variant] : [5,7,5,5][variant];
+  const petiole = S * rng.range(.31, .39);
+  const lean = rng.signed() * .14;
+  const spread = rng.range(2.35, 2.76);
+  ctx.save();
+  ctx.translate(S * .5, S);
+  ctx.rotate(lean);
+  ctx.strokeStyle = '#635235'; ctx.lineWidth = S * .012;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-petiole); ctx.stroke();
+  for (let i = 0; i < count; i++) {
+    const offset = i / (count - 1) - .5;
+    const angle = Math.PI + offset * spread + rng.signed() * .033;
+    const len = S * rng.range(.49, .555) * (1 - Math.abs(offset) * .72);
+    const width = len * (shape === 'kapok' ? .099 : .135);
+    const tone = rng.range(.89, 1.13);
+    drawBlade(ctx, 0, -petiole, angle, len, width, 'leaflet',
+      [shade(color, tone * 1.16), shade(color, tone * .78)], shade(color, tone * 1.4), rng);
   }
+  ctx.restore();
 }
 function drawBanana(ctx, S, color, rng, variant) {
   // one huge paddle blade along the card: midrib, parallel veins, wind tears
@@ -1032,7 +1074,7 @@ function drawBanana(ctx, S, color, rng, variant) {
     const t = 0.13 + (i / 70) * 0.85;
     for (const sg of [-1, 1]) {
       ctx.beginPath(); ctx.moveTo(S * 0.5, S * (1 - t));
-      ctx.lineTo(S * (0.5 + sg * prof(t + 0.04)), S * (1 - t - 0.05)); ctx.stroke();
+      ctx.quadraticCurveTo(S*(.5+sg*prof(t)*.45), S*(1-t-.033), S*(.5+sg*prof(t+.04)), S*(1-t-.045)); ctx.stroke();
     }
   }
   ctx.strokeStyle = '#c8d28a'; ctx.lineWidth = S * 0.018;
@@ -1040,7 +1082,7 @@ function drawBanana(ctx, S, color, rng, variant) {
   // tears from the edge toward the midrib
   ctx.globalCompositeOperation = 'destination-out';
   ctx.lineWidth = S * 0.006;
-  const tears = 6 + variant * 6;
+  const tears = 4 + variant * 5;
   for (let i = 0; i < tears; i++) {
     const t = 0.2 + rng.next() * 0.75, sg = rng.chance(0.5) ? 1 : -1;
     const depth = 0.3 + rng.next() * 0.65;
@@ -1070,7 +1112,7 @@ function drawPapaya(ctx, S, color, rng) {
       ctx.lineTo(cx + Math.sin(a - w) * len * t, cy - Math.cos(a - w) * len * t);
     }
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#d8e0a8'; ctx.lineWidth = S * 0.006;
+    ctx.strokeStyle = shade(color, 1.32); ctx.lineWidth = S * 0.004;
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(a) * len * 0.95, cy - Math.cos(a) * len * 0.95); ctx.stroke();
   }
 }
@@ -1107,42 +1149,36 @@ function drawPinnate(ctx, S, c, color, rng, variant) {
           }
           continue;
         }
-        const pts = leafOutline(c.serr ? 'birch' : 'leaflet', len, len * (c.w / c.len), rng);
-        ctx.save();
-        ctx.translate(0, y); ctx.rotate(Math.PI - a);
-        ctx.beginPath(); pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
-        ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.3);
-        ctx.fill();
-        ctx.restore();
+        const tone = rng.range(.85, 1.15);
+        drawBlade(ctx, 0, y, Math.PI - a, len, len * (c.w / c.len), c.serr ? 'birch' : 'leaflet',
+          [shade(color, tone * 1.1), shade(color, tone * .83)], shade(color, tone * 1.23), rng);
       }
     }
     if (c.terminal) {
-      const pts = leafOutline(c.serr ? 'birch' : 'leaflet', S * c.len, S * c.w, rng);
-      ctx.save(); ctx.translate(0, -L * 0.97); ctx.rotate(Math.PI);
-      ctx.beginPath(); pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
-      ctx.fillStyle = shade(color, 1.0); ctx.fill(); ctx.restore();
+      drawBlade(ctx, 0, -L * .97, Math.PI, S * c.len, S * c.w, c.serr ? 'birch' : 'leaflet',
+        [shade(color, 1.1), shade(color, .83)], shade(color, 1.23), rng);
     }
     ctx.restore();
   }
 }
 function drawTrifoliate(ctx, S, shape, color, rng, variant) {
-  const n = variant === 3 ? 1 : 3;
-  for (let k = 0; k < n; k++) {
-    const bx = S * (0.5 + (n === 1 ? 0 : (k - 1) * 0.06)), by = S;
-    const ang = n === 1 ? 0 : (k - 1) * 0.55;
-    const pet = S * (n === 1 ? 0.25 : 0.3);
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
-    ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = S * 0.01;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -pet); ctx.stroke();
-    const big = shape === 'palash' ? (n === 1 ? 0.48 : 0.3) : shape === 'rubber' ? (n === 1 ? 0.48 : 0.32) : (n === 1 ? 0.42 : 0.26);
-    for (const [da, sf] of [[-1.0, 0.8], [1.0, 0.8], [0, 1]]) {
-      const len = S * big * sf, wid = len * (shape === 'palash' ? 0.62 : 0.32);
-      const tone = 0.85 + rng.next() * 0.3;
-      drawBlade(ctx, 0, -pet, Math.PI + da, len, wid, shape === 'palash' ? 'palash' : 'leaflet',
-        [shade(color, tone * 1.1), shade(color, tone * 0.85)], shade(color, 1.25), rng);
-    }
-    ctx.restore();
+  // A single junction for all three blades, with a longer central leaflet.
+  const petiole = S * rng.range(.29, .38);
+  const spread = [.98, 1.15, 1.04, 1.23][variant];
+  ctx.save();
+  ctx.translate(S * .5, S);
+  ctx.rotate(rng.signed() * .11);
+  ctx.strokeStyle = '#635235'; ctx.lineWidth = S * .013;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -petiole); ctx.stroke();
+  for (const side of [-1, 1, 0]) {
+    const angle = Math.PI + side * spread + rng.signed() * .05;
+    const len = S * (side ? rng.range(.32,.39) : rng.range(.46,.55));
+    const wid = len * (shape === 'palash' ? .36 : shape === 'rubber' ? .18 : .24);
+    const tone = rng.range(.88,1.12);
+    drawBlade(ctx, 0, -petiole, angle, len, wid, shape === 'palash' ? 'palash' : 'leaflet',
+      [shade(color, tone * 1.16), shade(color, tone * .78)], shade(color, tone * 1.38), rng);
   }
+  ctx.restore();
 }
 function drawFan(ctx, S, color, rng) {
   // palmyra fan leaf seen face-on: pleated segments radiating from the centre
@@ -1212,5 +1248,19 @@ function bleed(d, N) {
         }
         if (n) { d[i] = r / n; d[i + 1] = g / n; d[i + 2] = b / n; }
       }
+  }
+}
+
+// Single-tree viewers can release older texture sets after replacing their
+// scene. Multi-tree scenes retain ownership of all their shared textures.
+export function trimPortraitTextures(bark, atlas) {
+  for (const [cache,current] of [[barkCache,bark],[leafCache,atlas]]) {
+    for (const [key,item] of cache) {
+      if (cache.size <= 3) break;
+      if (item === current) continue;
+      item.map.dispose();
+      item.normalMap?.dispose();
+      cache.delete(key);
+    }
   }
 }

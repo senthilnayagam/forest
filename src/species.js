@@ -126,7 +126,7 @@ export const SPECIES = {
     noise: 0.08, shed: 0.04, budLife: 8, lateralChance: 1, crownShade: 0, shadeDensity: 0.05,
     branchLength: 0.6, vigor: 3.5, tipRadius: 0.004, flare: 0.3, stepsAt100: 36,
     bark: { style: 'cypress', tint: '#ffffff', scale: 0.8, depth: 1.0 },
-    leaf: { type: 'scale', shape: 'cypress', color: '#2d4824', size: 0.2, perBud: 8, colorVar: 0.1, leafAge: 6, droop: 0, lightNeed: 0.02 },
+    leaf: { type: 'scale', shape: 'cypress', color: '#476737', size: 0.2, perBud: 8, colorVar: 0.1, leafAge: 6, droop: 0, lightNeed: 0.02 },
   }),
   acacia: sp('acacia', 'Acacia', {
     internode: 0.42, apical: 0.36, branchAngle: 40, lightSeek: 0.45, gravitropism: 0.16,
@@ -154,7 +154,7 @@ export const SPECIES = {
     noise: 0.16, irregularity: 0.3, shed: 0.3, crownShade: 0.14, budLife: 3, tipRadius: 0.006,
     flare: 1.4, buttress: 1.25, stepsAt100: 44,
     bark: { style: 'beech', tint: '#d9d2c4', scale: 1.2, depth: 0.6 },
-    leaf: { shape: 'ficus', color: '#3c6a24', size: 0.11, perBud: 6, colorVar: 0.22 },
+    leaf: { shape: 'kapok', color: '#3c6a24', size: 0.11, perBud: 6, colorVar: 0.22 },
   }),
   ficus: sp('ficus', 'Ficus (fig)', {
     internode: 0.38, apical: 0.44, branchAngle: 50, lightSeek: 0.3, gravitropism: 0.08, plagio: 0.14,
@@ -348,7 +348,7 @@ export const SPECIES = {
     internode: 0.48, apical: 0.76, phyllotaxis: 'whorl', whorlCount: 5, whorlEvery: 3, branchAngle: 60,
     lightSeek: 0.22, gravitropism: 0.08, plagio: 0.15, noise: 0.14, shed: 0.12, branchLength: 0.8, crownShade: 0.035,
     budLife: 2, flare: 0.4, buttress: 0.2, stepsAt100: 38,
-    bark: { style: 'pine', tint: '#c8a090', scale: 1.2, depth: 1.1 },
+    bark: { style: 'pine', tint: '#bdc0b9', scale: 1.2, depth: 1.1 },
     leaf: { type: 'needle', shape: 'chir', color: '#5a7a34', size: 0.3, perBud: 8, colorVar: 0.15, leafAge: 3, droop: 0.2, lightNeed: 0.1 },
   }),
   eucalyptus: sp('eucalyptus', 'Eucalyptus (Nilgiri)', {
@@ -522,7 +522,7 @@ export const SPECIES = {
   papaya: sp('papaya', 'Papaya', {
     form: 'palm', palmHeight: 4.5, palmGrowth: 0.9, palmCurve: 0.05, palmRadius: 0.1, lean: 2,
     flare: 0.2, buttress: 0, stepsAt100: 10,
-    bark: { style: 'coconut', tint: '#b8bca0', scale: 0.5, depth: 0.8 },
+    bark: { style: 'papaya', tint: '#ffffff', scale: 0.5, depth: 0.8 },
     leaf: { type: 'frond', shape: 'papaya', color: '#4a7a22', size: 1.6, perBud: 22, colorVar: 0.15, droop: 0.4 },
     fruit: { color: '#5a8a2a', color2: '#e0a020', size: 0.16, shape: 'ovoid', chance: 1, cluster: 10, hang: 0 },
   }),
