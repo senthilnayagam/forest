@@ -478,8 +478,11 @@ function buildLeaves(sk, p, detail, ctx) {
     return out;
   }
   if (p.form === 'palm') return lf.shape === 'fan' || lf.shape === 'papaya' ? buildFans(sk, p, detail, ctx, out) : buildFronds(sk, p, detail, ctx, out);
-  const rng = makeRng(hashSeed('leaves', ctx.seed));
-  const N = sk.count;
+  // Keep the rounding stream independent of the number of cards actually
+  // drawn. Budget probes and different LODs must agree on every twig.
+  const rounding = makeRng(hashSeed('leaf-count', ctx.seed));
+  const rng = makeRng(ctx.seed);
+  const N = sk.rootStart ?? sk.count;
   // crown centre for normal bending
   let cx = 0, cy = 0, cz = 0, cn = 0;
   for (let i = 0; i < N; i++) {
@@ -493,7 +496,6 @@ function buildLeaves(sk, p, detail, ctx) {
   const base = new THREE.Color(1, 1, 1);
   const c = new THREE.Color();
   const autumn = ctx.season === 'autumn' && lf.type === 'broad';
-    const up = new THREE.Vector3(0, 1, 0);
   const d = new THREE.Vector3(), side = new THREE.Vector3(), nn = new THREE.Vector3(), out2 = new THREE.Vector3(), tmpDir = new THREE.Vector3();
   const corner = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
   for (let i = 1; i < N; i++) {
@@ -502,8 +504,11 @@ function buildLeaves(sk, p, detail, ctx) {
     const light = sk.light[i];
     if (light < lf.lightNeed) continue;
     if (sk.radius[i] > sk.radius[0] * 0.25 && sk.radius[i] > 0.03) continue;
-    const want = lf.perBud * lf.density * (0.35 + 0.65 * light) * (sk.hasBud[i] ? 1 : 0.55);
-    let n = Math.floor(want) + (rng.next() < want % 1 ? 1 : 0);
+    const older = Math.max(0, age + 1 - (lf.fullSprayAge ?? lf.leafAge));
+    if (older && (!sk.order[i] || sk.radius[i] > p.tipRadius * 4)) continue;
+    const retention = older ? 1 / (1 + 0.35 * older) : 1;
+    const want = lf.perBud * lf.density * (0.35 + 0.65 * light) * (sk.hasBud[i] ? 1 : 0.55) * retention;
+    const n = Math.floor(want) + (rounding.next() < want % 1 ? 1 : 0);
     const par = sk.parent[i];
     const a = [sk.pos[par * 3], sk.pos[par * 3 + 1], sk.pos[par * 3 + 2]];
     const b = [sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]];
@@ -515,7 +520,9 @@ function buildLeaves(sk, p, detail, ctx) {
       if (h > keep) continue;
       out.count++;
       out.tris += 2;
-      if (ctx.countOnly) { rng.next(); continue; }
+      if (ctx.countOnly) continue;
+      // A retained spray keeps its orientation and colour across LODs.
+      rng.reset(hashSeed(ctx.seed, i, k, 'spray'));
       const t = rng.next();
       let px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t, pz = a[2] + (b[2] - a[2]) * t;
       // sprig direction: along the twig, splayed sideways, drooping
@@ -555,8 +562,6 @@ function buildLeaves(sk, p, detail, ctx) {
       const ao = 0.28 + 0.72 * Math.pow(light, 0.8);
       c.copy(base);
       if (cell !== 3 || !lf.blossom) {
-        const hsl = { h: 0, s: 0, l: 0 };
-        c.setHSL(0, 0, 1);
         const vv = rng.signed() * var1;
         c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
         if (autumn) {
@@ -564,16 +569,19 @@ function buildLeaves(sk, p, detail, ctx) {
           const m = k < 0.3 ? [1.15, 0.55, 0.35] : k < 0.6 ? [1.1, 0.95, 0.55] : k < 0.8 ? [0.95, 0.7, 0.45] : [0.62, 0.9, 0.45];
           c.setRGB(c.r * m[0], c.g * m[1], c.b * m[2]);
         }
-        void hsl;
       }
       c.multiplyScalar(ao);
       // normal: bend toward crown-outward for soft canopy shading
       const bn = new THREE.Vector3().copy(nn).multiplyScalar(0.35).addScaledVector(out2, 0.65).normalize();
       const vb = pos.length / 3;
       const bend = ctx.bendAt(ch, (ctx.chainLen[ch] * (anc ? anc.along : ctx.posAlong[i] + t)) / ctx.chains[ch].ids.length);
+      // Pin the stem to its twig. Curl only the outer edge of the spray,
+      // with a slight twist so adjacent cards catch the light differently.
+      const curl = rng.signed() * 0.12;
+      const twist = rng.signed() * 0.18;
       for (let q = 0; q < 4; q++) {
         const [cxq, cyq] = corner[q];
-        const fold = Math.abs(cxq) * 0.15 * s; // slight V fold
+        const fold = cyq * s * (curl + cxq * twist);
         pos.push(
           px + side.x * cxq * s + d.x * cyq * s + nn.x * fold,
           py + side.y * cxq * s + d.y * cyq * s + nn.y * fold,
@@ -603,7 +611,7 @@ function buildLeaves(sk, p, detail, ctx) {
 // ── palm / fern fronds: arching, V-folded strips ──────────────
 function buildFronds(sk, p, detail, ctx, out) {
   const lf = p.leaf;
-  const rng = makeRng(hashSeed('fronds', ctx.seed));
+  const rotation = makeRng(hashSeed('fronds', ctx.seed)).next() * Math.PI * 2;
   const top = sk.count - 1;
   const cp = new THREE.Vector3(sk.pos[top * 3], sk.pos[top * 3 + 1], sk.pos[top * 3 + 2]);
   const nAll = Math.max(3, Math.round(lf.perBud * lf.density));
@@ -611,6 +619,9 @@ function buildFronds(sk, p, detail, ctx, out) {
   const S = detail.quality > 0.5 ? 9 : detail.quality > 0.2 ? 5 : 3;
   const isFern = lf.shape === 'fern';
   const isBanana = lf.shape === 'banana';
+  const isDate = p.name === 'date';
+  const isCoconut = p.name === 'coconut';
+  const isAreca = p.name === 'areca';
   // palm and banana leaves have a thick midrib (rachis) under the blade;
   // modelled as a tapering 5-sided keel at full detail
   const RIB = !isFern && detail.quality > 0.5 ? 5 : 0;
@@ -620,15 +631,25 @@ function buildFronds(sk, p, detail, ctx, out) {
   const pos = [], nrm = [], uv = [], col = [], wind = [], idx = [];
   const d = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), P = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const fold = (isFern ? 12 : isBanana ? 5 : 28) * Math.PI / 180;
+  // Older blades start lower and bend farther under their own weight.
+  // A date palm keeps a stiffer, more upright rosette than a coconut.
+  const start = isFern ? 68 : isBanana ? 82 : 78;
+  const spread = isFern ? 48 : isBanana ? 72 : isDate ? 96 : isCoconut ? 110 : 102;
+  const width = isFern ? 0.32 : isBanana ? 0.21 : isDate ? 0.18 : isAreca ? 0.27 : 0.235;
+  const radians = Math.PI / 180;
   for (let f = 0; f < nF; f++) {
-    const a = f / nF; // 0 newest (upright) → 1 oldest (hanging)
-    const az = f * 2.39996 + rng.signed() * 0.25;
-    const e0 = ((isFern ? 62 : isBanana ? 82 : 72) - a * (isFern ? 70 : isBanana ? 85 : 95) + rng.signed() * 8) * Math.PI / 180;
-    const Lf = lf.size * (0.8 + 0.25 * Math.sin(Math.PI * Math.min(1, a * 1.3))) * (0.85 + 0.3 * rng.next());
-    const W = Lf * (isFern ? 0.3 : isBanana ? 0.17 : 0.27);
+    // Geometry tessellation must not change the random orientation of later leaves.
+    const rng = makeRng(hashSeed('blade', ctx.seed, f));
+    const a = f / (nF - 1);
+    const az = rotation + f * 2.39996 + rng.signed() * 0.2;
+    const e0 = (start - a * spread + rng.signed() * 6) * radians;
+    const arch = lf.droop * (isFern ? 0.65 : isBanana ? 2.3 : 1.55) * (0.38 + a) * rng.range(0.84, 1.16);
+    const twist = rng.signed() * (isBanana ? 0.85 : 0.42);
+    const Lf = lf.size * (0.74 + 0.32 * Math.sin(Math.PI * a)) * rng.range(0.91, 1.09);
+    const W = Lf * width * (isBanana && !f ? 0.32 : 1);
     d.set(Math.cos(e0) * Math.cos(az), Math.sin(e0), Math.cos(e0) * Math.sin(az));
-    P.copy(cp).addScaledVector(d, 0.05 + (isFern ? 0 : sk.radius[top] * 0.8));
+    P.copy(cp).addScaledVector(d, sk.radius[top] * 0.45);
+    if (!isFern) P.y -= a * sk.radius[top];
     const cell = f % 3;
     const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;
     const c = new THREE.Color(1, 1, 1);
@@ -642,24 +663,25 @@ function buildFronds(sk, p, detail, ctx, out) {
     for (let k = 0; k <= S; k++) {
       const t = k / S;
       if (k > 0) {
-        d.y -= lf.droop * 0.32 * (0.4 + a) * (1 / S) * 3;
-        d.normalize();
+        const u = (k - 0.5) / S;
+        const e = Math.max(-1.52, e0 - arch * Math.pow(u, isBanana ? 1.65 : 1.25));
+        d.set(Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az));
         P.addScaledVector(d, Lf / S);
       }
-      side.crossVectors(d, UP);
-      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
-      side.normalize();
+      side.set(-Math.sin(az), 0, Math.cos(az)).applyAxisAngle(d, twist * t);
       upv.crossVectors(side, d).normalize();
-      const w = isBanana
-        ? (t < 0.12 ? W * 0.03 : W * Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.12) / 0.88)), 0.35))
-        : W * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.6);
+      // The atlas already tapers the tip and cuts the tears. Let the two
+      // sides of older leaves hang down rather than forcing a uniform V.
+      const w = W * (0.8 + 0.2 * Math.sin(Math.PI * t));
+      const fold = radians * (isDate ? 32 - 18 * t : isFern ? 12 - 14 * t :
+        isBanana ? 25 - 42 * a - 25 * t + 6 * Math.sin(15 * t + az) : 32 - 36 * a - 34 * t);
       const bend = 0.12 + Math.pow(t, 1.4) * (isFern ? 0.8 : 1.5);
       for (const sgn of [-1, 0, 1]) {
         const ox = side.x * sgn * w * Math.cos(fold) + upv.x * Math.abs(sgn) * w * Math.sin(fold);
         const oy = side.y * sgn * w * Math.cos(fold) + upv.y * Math.abs(sgn) * w * Math.sin(fold);
         const oz = side.z * sgn * w * Math.cos(fold) + upv.z * Math.abs(sgn) * w * Math.sin(fold);
         pos.push(P.x + ox, P.y + oy, P.z + oz);
-        const n = upv.clone().multiplyScalar(0.7).addScaledVector(UP, 0.3).normalize();
+        const n = upv.clone().addScaledVector(side, -sgn * Math.tan(fold)).addScaledVector(UP, 0.22).normalize();
         nrm.push(n.x, n.y, n.z);
         uv.push(u0 + (sgn + 1) * 0.25, v0 + t * 0.5);
         col.push(c.r, c.g, c.b);
@@ -707,7 +729,8 @@ function buildFronds(sk, p, detail, ctx, out) {
 // ── palmyra-style fan leaves on long petioles ────────────────
 function buildFans(sk, p, detail, ctx, out) {
   const lf = p.leaf;
-  const rng = makeRng(hashSeed('fans', ctx.seed));
+  const rotation = makeRng(hashSeed('fans', ctx.seed)).next() * Math.PI * 2;
+  const pap = lf.shape === 'papaya';
   const top = sk.count - 1;
   const cp = new THREE.Vector3(sk.pos[top * 3], sk.pos[top * 3 + 1], sk.pos[top * 3 + 2]);
   const nF = Math.max(4, Math.round(lf.perBud * lf.density * Math.max(0.4, detail.leafKeep)));
@@ -720,18 +743,23 @@ function buildFans(sk, p, detail, ctx, out) {
   const d = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3(), nn = new THREE.Vector3(), P = new THREE.Vector3();
   const push = (v, n, u, vv, c, w) => { pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); uv.push(u, vv); col.push(c.r, c.g, c.b); wind.push(...w); return pos.length / 3 - 1; };
   for (let f = 0; f < nF; f++) {
-    const a = f / nF;
-    const az = f * 2.39996 + rng.signed() * 0.2;
-    const e0 = (65 - a * 85 + rng.signed() * 8) * Math.PI / 180;
+    const rng = makeRng(hashSeed('fan', ctx.seed, f));
+    const a = f / (nF - 1);
+    const az = rotation + f * 2.39996 + rng.signed() * 0.2;
+    const e0 = ((pap ? 61 - a * 66 : 75 - a * 95) + rng.signed() * 7) * Math.PI / 180;
     d.set(Math.cos(e0) * Math.cos(az), Math.sin(e0), Math.cos(e0) * Math.sin(az));
-    const pap = lf.shape === 'papaya';
-    const Lp = lf.size * (pap ? 0.62 : 0.45 + 0.1 * rng.next());
-    const R = lf.size * (pap ? 0.34 : 0.42 + 0.08 * rng.next());
-    const base = cp.clone().addScaledVector(d, sk.radius[top] * 0.6);
+    const Lp = lf.size * (pap ? rng.range(0.5, 0.64) : rng.range(0.47, 0.59));
+    const R = lf.size * (pap ? rng.range(0.34, 0.42) : rng.range(0.41, 0.5));
+    const base = cp.clone().addScaledVector(d, sk.radius[top] * 0.35);
+    base.y -= a * sk.radius[top] * (pap ? 4 : 1.6);
     P.copy(base).addScaledVector(d, Lp);
-    P.y -= Lp * (pap ? 0.25 : 0.08) * (0.5 + a);
+    P.y -= Lp * lf.droop * (pap ? 0.65 : 0.25) * (0.5 + a);
     a1.crossVectors(d, UP); if (a1.lengthSq() < 1e-4) a1.set(1, 0, 0); a1.normalize();
-    a2.copy(d).addScaledVector(UP, 0.7).normalize();
+    // Papaya blades flatten toward the light. Palmyra fans open outwards
+    // with a slight roll around each stalk, revealing gaps between fans.
+    const tilt = (pap ? 0.48 * e0 + 0.41 : e0 + 0.49) + rng.signed() * 0.18;
+    a2.set(Math.cos(tilt) * Math.cos(az), Math.sin(tilt), Math.cos(tilt) * Math.sin(az));
+    a1.applyAxisAngle(a2, rng.signed() * (pap ? 0.22 : 0.48));
     nn.crossVectors(a1, a2).normalize();
     const c = new THREE.Color(1, 1, 1);
     const vv = rng.signed() * lf.colorVar;

@@ -42,7 +42,7 @@ for (let k = 0; k < 4; k++) {
     for (const n of pick().filter((n) => tree(n).p.form !== 'palm')) {
       const d = leafStemDistances(lod(n, k));
       const worst = d.reduce((a, b) => Math.max(a, b), 0);
-      if (worst > MAX_GAP) bad.push(`${n}: ${d.filter((x) => x > MAX_GAP).length}/${d.length} cards, worst ${worst.toFixed(2)} m`);
+      if (worst > MAX_GAP) bad.push(`${n}: ${d.filter((x) => x > MAX_GAP).length}/${d.length} cards, worst ${worst.toFixed(4)} m`);
     }
     assert.deepEqual(bad, []);
   });

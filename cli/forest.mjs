@@ -32,7 +32,7 @@ Usage
 Options
   --age <years>        tree age, 1–100 (default 60)
   --seed <n>           random seed (default 1234); several trees: seed, seed+1, …
-  --count <n>          trees per species with consecutive seeds (default 1)
+  --count <n>          instances per species, positive integer (default 1)
   --season <s>         spring | summer | autumn | winter (default summer)
   --lods <l>           0 (full detail, default), 1, 2 or 3; all = one GLB with LOD1–3 linked
                        to LOD0 through MSFT_lod (viewers without LOD support show LOD0 only);
@@ -63,7 +63,10 @@ for (let i = 0; i < argv.length; i++) {
   if (a === '--age') { opt.age = +val(); opt.ageSet = true; }
   else if (a === '--stage') opt.stage = val();
   else if (a === '--seed') opt.seed = +val();
-  else if (a === '--count') opt.count = Math.max(1, +val());
+  else if (a === '--count') {
+    opt.count = +val();
+    if (!Number.isSafeInteger(opt.count) || opt.count < 1) fail('--count must be a positive integer');
+  }
   else if (a === '--season') opt.season = val();
   else if (a === '--lods' || a === '--lod') opt.lods = val();
   else if (a === '--tris') opt.tris = +val();
@@ -139,12 +142,20 @@ for (const name of list) {
     const sk = growTree(structuredClone(P), age, seed);
     const p = meshParams(P);
     const mopts = { seed, season: opt.season };
-    const lods = lodSet.map((k) => {
-      let target = LOD_TARGETS[k];
-      if (k === 0 && opt.tris > 0) target = opt.tris;
-      const q = Number.isFinite(target) ? qualityForTarget(sk, p, target, mopts).q : 1;
-      return { k, q, ...meshTree(sk, p, detailFromQuality(q), mopts) };
-    });
+    const lods = [];
+    for (const k of lodSet) {
+      const target = k === 0 && opt.tris > 0 ? opt.tris : LOD_TARGETS[k];
+      const previous = lods.at(-1);
+      // A capped LOD0 may already fit the next budget. Keep the level and
+      // its switch distance, but never introduce a more expensive mesh.
+      let mesh = previous;
+      if (!previous || target < previous.tris) {
+        const q = Number.isFinite(target) ? qualityForTarget(sk, p, target, mopts).q : 1;
+        const candidate = meshTree(sk, p, detailFromQuality(q), mopts);
+        if (!previous || candidate.tris <= previous.tris) mesh = candidate;
+      }
+      lods.push({ ...mesh, k });
+    }
     // textures (procedural, same code as the browser)
     const bark = barkTextures(P.bark.style, P.bark.tint, P.bark.depth, opt.tex);
     const blossom = opt.season === 'winter' || !opt.fruit ? null : (P.leaf.flowers || (opt.season === 'spring' ? P.leaf.blossom : null));
@@ -155,10 +166,10 @@ for (const name of list) {
     // LODs, so a single file would show all four overlapping)
     const split = lods.length > 1 && (opt.lods === 'split' || opt.format === 'obj');
     const groups = split ? lods.map((l) => [`${base}_lod${l.k}`, [l]]) : [[base, lods]];
-    const files = groups.flatMap(([b, ls]) => (opt.format === 'glb' ? writeGLB(b, ls, tex, { name, seed, sk, P }) : writeOBJ(b, ls, tex)));
+    const files = groups.flatMap(([b, ls]) => (opt.format === 'glb' ? writeGLB(b, ls, tex, { name, seed, sk, age }) : writeOBJ(b, ls, tex)));
     if (opt.json) {
       const stats = {
-        species: name, label: P.label, seed, age: opt.age, season: opt.season,
+        species: name, label: P.label, seed, age, season: opt.season,
         height_m: +sk.height.toFixed(2), crown_diameter_m: +(sk.extent * 2).toFixed(2), trunk_diameter_cm: Math.round(sk.radius[0] * 200),
         internodes: sk.count, lods: lods.map((l) => ({ lod: l.k, triangles: l.tris, leafCards: l.leafCount, fruit: l.fruitCount || 0 })), params: P,
       };
@@ -171,7 +182,7 @@ for (const name of list) {
       console.log(`${P.label.padEnd(26)} seed ${String(seed).padEnd(6)} ${sk.height.toFixed(1).padStart(5)} m  trunk ${String(Math.round(sk.radius[0] * 200)).padStart(3)} cm  ` +
         `${lods.map((l) => `L${l.k} ${(l.tris / 1000).toFixed(1)}k`).join(' ')} tris  ${((Date.now() - t0) / 1000).toFixed(1)} s  → ${files[0]}`);
     }
-    for (const l of lods) { l.branches.dispose(); l.leaves?.dispose(); l.fruit?.dispose(); }
+    for (const g of new Set(lods.flatMap((l) => [l.branches, l.leaves, l.fruit]))) g?.dispose();
   }
 }
 if (!opt.quiet) console.log(`\n${written} file(s) in ${path.resolve(opt.out)} (${((Date.now() - t00) / 1000).toFixed(1)} s)`);
@@ -245,7 +256,7 @@ function writeGLB(base, lods, tex, meta) {
     n0.extras.MSFT_screencoverage = lods.map((l) => cover(l.k));
     (w.json.extensionsUsed ||= []).push('MSFT_lod');
   }
-  const root = w.node({ name: base, children: [lodNodes[0]], extras: { generator: 'forest tree generator', species: meta.name, seed: meta.seed, age: opt.age, season: opt.season, height: +H.toFixed(2), lods: lods.map((l) => `LOD${l.k}`) } });
+  const root = w.node({ name: base, children: [lodNodes[0]], extras: { generator: 'forest tree generator', species: meta.name, seed: meta.seed, age: meta.age, season: opt.season, height: +H.toFixed(2), lods: lods.map((l) => `LOD${l.k}`) } });
   const f = path.join(opt.out, base + '.glb');
   fs.writeFileSync(f, w.toBuffer([root]));
   return [f];

@@ -8,7 +8,7 @@ const base = {
   apical: 0.55, // apical dominance (Borchert–Honda lambda)
   vigor: 3.0, // resource multiplier at the root
   maxShoot: 2, // max metamers a bud can add per season
-  stepsAt100: 34, // growth seasons simulated for a 100-year tree
+  stepsAt100: 34, // growth seasons at matureAge (default 100 years)
   phyllotaxis: 'alternate', // alternate | opposite | whorl
   divergence: 137.5, // degrees between successive buds (alternate)
   whorlCount: 5,
@@ -66,7 +66,7 @@ export function sp(name, label, over) {
 
 export const SPECIES = {
   oak: sp('oak', 'Oak', {
-    internode: 0.42, apical: 0.5, branchAngle: 52, lightSeek: 0.32, gravitropism: 0.05,
+    pipeExp: 2.04, internode: 0.42, apical: 0.5, branchAngle: 52, lightSeek: 0.32, gravitropism: 0.05,
     noise: 0.3, irregularity: 0.35, shed: 0.22, plagio: 0.08, tipRadius: 0.006, flare: 0.7, buttress: 0.45,
     stepsAt100: 36,
     bark: { style: 'oak', tint: '#ffffff', scale: 1.1, depth: 1.2 },
@@ -74,18 +74,18 @@ export const SPECIES = {
   }),
   birch: sp('birch', 'Birch', {
     internode: 0.4, apical: 0.62, branchAngle: 38, lightSeek: 0.25, gravitropism: 0.12,
-    droop: 0.16, noise: 0.16, shed: 0.25, tipRadius: 0.0042, flare: 0.25, buttress: 0.1,
+    droop: 0.16, noise: 0.16, shed: 0.12, crownShade: 0.035, tipRadius: 0.0042, flare: 0.25, buttress: 0.1,
     stepsAt100: 32,
     bark: { style: 'birch', tint: '#ffffff', scale: 0.9, depth: 0.6 },
-    leaf: { shape: 'birch', color: '#5a852a', size: 0.07, perBud: 6, colorVar: 0.2 },
+    leaf: { shape: 'birch', color: '#5a852a', size: 0.095, perBud: 6, colorVar: 0.2 },
   }),
   pine: sp('pine', 'Pine', {
     internode: 0.45, apical: 0.74, phyllotaxis: 'whorl', whorlCount: 5, whorlEvery: 3,
-    branchAngle: 62, lightSeek: 0.22, gravitropism: 0.08, plagio: 0.15, noise: 0.14, shed: 0.3,
-    branchLength: 0.8, crownShade: 0.12,
+    branchAngle: 62, lightSeek: 0.22, gravitropism: 0.08, plagio: 0.15, noise: 0.14, shed: 0.13,
+    branchLength: 0.8, crownShade: 0.045,
     budLife: 2, tipRadius: 0.006, flare: 0.35, buttress: 0.2, stepsAt100: 34,
     bark: { style: 'pine', tint: '#ffffff', scale: 1.2, depth: 1.0 },
-    leaf: { type: 'needle', shape: 'pine', color: '#3a5a2a', size: 0.24, perBud: 6, colorVar: 0.15, leafAge: 3, droop: 0.05, lightNeed: 0.1 },
+    leaf: { type: 'needle', shape: 'pine', color: '#3a5a2a', size: 0.24, perBud: 8, colorVar: 0.15, leafAge: 3, droop: 0.05, lightNeed: 0.1 },
   }),
   spruce: sp('spruce', 'Spruce', {
     internode: 0.34, apical: 0.82, phyllotaxis: 'whorl', whorlCount: 6, whorlEvery: 2,
@@ -95,18 +95,18 @@ export const SPECIES = {
     leaf: { type: 'needle', shape: 'spruce', color: '#2a4528', size: 0.22, perBud: 9, colorVar: 0.1, leafAge: 7, droop: 0.0, lightNeed: 0.03 },
   }),
   poplar: sp('poplar', 'Poplar', {
-    internode: 0.4, apical: 0.66, branchAngle: 30, lightSeek: 0.18, gravitropism: 0.45,
-    noise: 0.1, shed: 0.08, budLife: 6, lateralChance: 1, crownShade: 0, shadeDensity: 0.06,
+    internode: 0.4, apical: 0.61, branchAngle: 34, lightSeek: 0.18, gravitropism: 0.36,
+    noise: 0.1, shed: 0.08, budLife: 6, lateralChance: 1, crownShade: 0, shadeDensity: 0.045, pipeExp: 2.12,
     branchLength: 0.6, tipRadius: 0.0045, flare: 0.45, stepsAt100: 34,
     bark: { style: 'poplar', tint: '#ffffff', scale: 1.0, depth: 1.0 },
-    leaf: { shape: 'poplar', color: '#4a7224', size: 0.08, perBud: 6, colorVar: 0.22 },
+    leaf: { shape: 'poplar', color: '#4a7224', size: 0.105, perBud: 8, leafAge: 6, lightNeed: 0.08, colorVar: 0.22 },
   }),
   willow: sp('willow', 'Willow', {
-    internode: 0.4, apical: 0.48, branchAngle: 40, lightSeek: 0.12, gravitropism: 0.16,
-    droop: 1.1, noise: 0.14, shed: 0.12, maxShoot: 3, tipRadius: 0.0035, flare: 0.6, buttress: 0.4,
+    internode: 0.4, apical: 0.51, weeping: true, branchAngle: 44, lightSeek: 0.12, gravitropism: 0.16,
+    droop: 0.82, noise: 0.14, shed: 0.12, maxShoot: 3, tipRadius: 0.0035, flare: 0.6, buttress: 0.4,
     stepsAt100: 32,
     bark: { style: 'willow', tint: '#ffffff', scale: 1.1, depth: 1.2 },
-    leaf: { shape: 'willow', color: '#6a8a34', size: 0.1, perBud: 8, colorVar: 0.18, droop: 0.8, leafAge: 2 },
+    leaf: { shape: 'willow', color: '#6a8a34', size: 0.155, perBud: 8, colorVar: 0.18, droop: 0.8, leafAge: 2 },
   }),
   maple: sp('maple', 'Maple', {
     internode: 0.4, apical: 0.52, phyllotaxis: 'opposite', lateralChance: 0.55, branchAngle: 44, lightSeek: 0.3,
@@ -142,7 +142,7 @@ export const SPECIES = {
     leaf: { shape: 'cherry', color: '#446f26', size: 0.09, perBud: 6, colorVar: 0.22, blossom: '#f7c6d6' },
   }),
   olive: sp('olive', 'Olive', {
-    internode: 0.28, apical: 0.42, branchAngle: 46, lightSeek: 0.3, gravitropism: 0.08,
+    pipeExp: 2.0, internode: 0.28, apical: 0.42, branchAngle: 46, lightSeek: 0.3, gravitropism: 0.08,
     noise: 0.42, irregularity: 0.4, twist: 0.6, shed: 0.22, tipRadius: 0.0045, thickness: 1.25,
     flare: 0.8, buttress: 0.7, stepsAt100: 30,
     bark: { style: 'olive', tint: '#ffffff', scale: 0.9, depth: 1.3 },
@@ -177,17 +177,17 @@ export const SPECIES = {
   }),
   // ── Indian trees ──
   mango: sp('mango', 'Mango (Aam)', {
-    internode: 0.4, apical: 0.46, branchAngle: 48, lightSeek: 0.3, gravitropism: 0.08, plagio: 0.12, noise: 0.2,
+    pipeExp: 2.06, internode: 0.4, apical: 0.46, branchAngle: 48, lightSeek: 0.3, gravitropism: 0.08, plagio: 0.12, noise: 0.2,
     shed: 0.12, budLife: 4, flare: 0.6, buttress: 0.3, stepsAt100: 36,
     bark: { style: 'oak', tint: '#b0a090', scale: 1.0, depth: 1.1 },
     leaf: { shape: 'mango', color: '#2c5418', size: 0.14, perBud: 7, colorVar: 0.2, lightNeed: 0.12, leafAge: 3 },
     fruit: { color: '#9aa032', color2: '#d0a030', size: 0.09, shape: 'ovoid', chance: 0.045, cluster: 2, hang: 0.25 },
   }),
   jamun: sp('jamun', 'Jamun', {
-    internode: 0.4, apical: 0.56, branchAngle: 42, lightSeek: 0.28, gravitropism: 0.1, noise: 0.18, shed: 0.15,
+    pipeExp: 2.0, internode: 0.4, apical: 0.56, branchAngle: 42, lightSeek: 0.28, gravitropism: 0.1, noise: 0.18, shed: 0.15,
     flare: 0.6, stepsAt100: 38,
     bark: { style: 'arjuna', tint: '#b8b0a0', scale: 1.0, depth: 0.8 },
-    leaf: { shape: 'jamun', color: '#2a5a1e', size: 0.1, perBud: 6, colorVar: 0.18, leafAge: 3 },
+    leaf: { shape: 'jamun', color: '#2a5a1e', size: 0.12, perBud: 6, colorVar: 0.18, leafAge: 3 },
     fruit: { color: '#3a1a4a', color2: '#5a2a6a', size: 0.03, shape: 'ovoid', chance: 0.14, cluster: 6, hang: 0.08 },
   }),
   coconut: sp('coconut', 'Coconut palm', {
@@ -205,10 +205,10 @@ export const SPECIES = {
     fruit: { color: '#1e1a18', color2: '#3a2a20', size: 0.16, shape: 'round', chance: 1, cluster: 12, hang: 0 },
   }),
   neem: sp('neem', 'Neem', {
-    internode: 0.36, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.1, noise: 0.22, shed: 0.14,
+    pipeExp: 2.02, internode: 0.36, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.1, noise: 0.22, shed: 0.14,
     flare: 0.6, buttress: 0.35, stepsAt100: 34,
     bark: { style: 'oak', tint: '#9a9088', scale: 0.9, depth: 1.2 },
-    leaf: { shape: 'neem', color: '#3a6e22', size: 0.13, perBud: 7, colorVar: 0.2, leafAge: 3 },
+    leaf: { shape: 'neem', color: '#3a6e22', size: 0.155, perBud: 7, colorVar: 0.2, leafAge: 3 },
   }),
   peepal: sp('peepal', 'Peepal (Bodhi)', {
     internode: 0.5, apical: 0.45, branchAngle: 55, lightSeek: 0.3, gravitropism: 0.06, plagio: 0.2, noise: 0.25,
@@ -223,7 +223,7 @@ export const SPECIES = {
     leaf: { shape: 'sal', color: '#3d6a20', size: 0.14, perBud: 6, colorVar: 0.2 },
   }),
   gulmohar: sp('gulmohar', 'Gulmohar', {
-    internode: 0.42, apical: 0.38, branchAngle: 50, lightSeek: 0.4, gravitropism: 0.1, plagio: 0.4, noise: 0.22,
+    pipeExp: 2.06, internode: 0.42, apical: 0.38, branchAngle: 50, lightSeek: 0.4, gravitropism: 0.1, plagio: 0.4, noise: 0.22,
     shed: 0.25, flare: 0.7, buttress: 0.6, stepsAt100: 30,
     bark: { style: 'beech', tint: '#a8a090', scale: 1.0, depth: 0.7 },
     leaf: { shape: 'gulmohar', color: '#4a7a2a', size: 0.13, perBud: 7, colorVar: 0.18, droop: 0.1, flowers: '#e8401c', flowerAmount: 0.5 },
@@ -237,7 +237,7 @@ export const SPECIES = {
     leaf: { shape: 'ashoka', color: '#2a5a1c', size: 0.16, perBud: 7, colorVar: 0.15, droop: 0.9, lightNeed: 0.03, leafAge: 4 },
   }),
   arjuna: sp('arjuna', 'Arjuna', {
-    internode: 0.38, apical: 0.58, branchAngle: 48, lightSeek: 0.28, gravitropism: 0.08, plagio: 0.15, noise: 0.2,
+    pipeExp: 2.04, internode: 0.38, apical: 0.58, branchAngle: 48, lightSeek: 0.28, gravitropism: 0.08, plagio: 0.15, noise: 0.2,
     shed: 0.2, flare: 1.2, buttress: 0.9, stepsAt100: 36,
     bark: { style: 'arjuna', tint: '#ffffff', scale: 1.2, depth: 0.6 },
     leaf: { shape: 'arjuna', color: '#3a6624', size: 0.11, perBud: 6, colorVar: 0.2 },
@@ -250,10 +250,10 @@ export const SPECIES = {
     fruit: { color: '#1a1a1a', color2: '#3a2a3a', size: 0.015, shape: 'round', chance: 0.06, cluster: 8, hang: 0.05 },
   }),
   teak: sp('teak', 'Teak (Sagwan)', {
-    internode: 0.5, apical: 0.6, phyllotaxis: 'opposite', lateralChance: 0.7, branchAngle: 50, lightSeek: 0.25,
-    gravitropism: 0.1, noise: 0.16, crownShade: 0.07, shed: 0.18, flare: 0.8, buttress: 0.6, stepsAt100: 42,
+    internode: 0.47, apical: 0.57, phyllotaxis: 'opposite', lateralChance: 0.7, branchAngle: 57, branchLength: 0.83, plagio: 0.1, lightSeek: 0.25,
+    gravitropism: 0.1, noise: 0.105, crownShade: 0.055, shadeDensity: 0.106, pipeExp: 2.1, shed: 0.18, flare: 0.8, buttress: 0.6, stepsAt100: 42,
     bark: { style: 'oak', tint: '#a89a86', scale: 1.3, depth: 0.9 },
-    leaf: { shape: 'teak', color: '#4a6e24', size: 0.3, perBud: 3, colorVar: 0.3 },
+    leaf: { shape: 'teak', color: '#4a6e24', size: 0.265, perBud: 3, leafAge: 4, lightNeed: 0.14, colorVar: 0.3 },
   }),
   sandalwood: sp('sandalwood', 'Sandalwood (Chandan)', {
     internode: 0.3, apical: 0.52, phyllotaxis: 'opposite', lateralChance: 0.55, branchAngle: 40, droop: 0.3,
@@ -263,14 +263,14 @@ export const SPECIES = {
     fruit: { color: '#2a1a3a', color2: '#4a2a4a', size: 0.018, shape: 'round', chance: 0.06, cluster: 4, hang: 0.05 },
   }),
   tamarind: sp('tamarind', 'Tamarind (Imli)', {
-    internode: 0.42, apical: 0.46, branchAngle: 52, lightSeek: 0.3, gravitropism: 0.06, plagio: 0.15, noise: 0.28,
+    pipeExp: 2.1, internode: 0.42, apical: 0.46, branchAngle: 52, lightSeek: 0.3, gravitropism: 0.06, plagio: 0.15, noise: 0.28,
     shed: 0.14, thickness: 1.4, flare: 0.9, buttress: 0.7, stepsAt100: 40,
     bark: { style: 'acacia', tint: '#9a8a7a', scale: 1.0, depth: 1.4 },
     leaf: { shape: 'tamarind', color: '#3e6a22', size: 0.12, perBud: 8, colorVar: 0.18, leafAge: 3 },
     fruit: { color: '#7a5532', color2: '#5a3a22', size: 0.028, shape: 'pod', length: 5, chance: 0.1, cluster: 3, hang: 0.1 },
   }),
   bamboo: sp('bamboo', 'Bamboo (clump)', {
-    form: 'bamboo', culms: 28, culmHeight: 14, culmRadius: 0.05, clumpRadius: 1.2, culmArch: 0.45, flare: 0,
+    form: 'bamboo', culms: 28, culmHeight: 14, culmRadius: 0.062, clumpRadius: 1.2, culmArch: 0.45, flare: 0,
     buttress: 0, stepsAt100: 20,
     bark: { style: 'bamboo', tint: '#ffffff', scale: 0.35, depth: 0.6 },
     leaf: { shape: 'bamboo', color: '#4f7a26', size: 0.11, perBud: 9, colorVar: 0.2, droop: 0.5, leafAge: 3, lightNeed: 0 },
@@ -290,10 +290,10 @@ export const SPECIES = {
     fruit: { color: '#4a6a2a', color2: '#6a8a3a', size: 0.02, shape: 'pod', length: 22, chance: 0.3, cluster: 2, hang: 0.05 },
   }),
   bael: sp('bael', 'Bael (Wood apple)', {
-    internode: 0.34, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.08, noise: 0.26, shed: 0.18,
+    pipeExp: 2.03, internode: 0.34, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.08, noise: 0.26, shed: 0.18,
     stepsAt100: 26,
     bark: { style: 'maple', tint: '#9a9284', scale: 0.8, depth: 0.9 },
-    leaf: { shape: 'bael', color: '#4a7a2a', size: 0.11, perBud: 6, colorVar: 0.2 },
+    leaf: { shape: 'bael', color: '#4a7a2a', size: 0.13, perBud: 6, colorVar: 0.2 },
     fruit: { color: '#9aa84a', color2: '#c8b050', size: 0.14, shape: 'round', chance: 0.05, cluster: 1, hang: 0.15 },
   }),
   kadam: sp('kadam', 'Kadam', {
@@ -317,14 +317,14 @@ export const SPECIES = {
     fruit: { color: '#c03a2a', color2: '#e0602a', size: 0.022, shape: 'round', chance: 0.1, cluster: 5, hang: 0.03 },
   }),
   jackfruit: sp('jackfruit', 'Jackfruit (Kathal)', {
-    internode: 0.4, apical: 0.6, branchAngle: 45, lightSeek: 0.28, gravitropism: 0.1, noise: 0.18, shed: 0.14,
+    pipeExp: 2.02, internode: 0.4, apical: 0.6, branchAngle: 45, lightSeek: 0.28, gravitropism: 0.1, noise: 0.18, shed: 0.14,
     flare: 0.7, buttress: 0.4, stepsAt100: 34,
     bark: { style: 'maple', tint: '#8a7a6a', scale: 1.0, depth: 0.9 },
     leaf: { shape: 'jackfruit', color: '#24501a', size: 0.12, perBud: 6, colorVar: 0.18, leafAge: 3 },
     fruit: { layout: 'trunk', color: '#7a8a3a', color2: '#9a9a40', size: 0.35, shape: 'ovoid', chance: 0.16, cluster: 1, hang: 0 },
   }),
   amaltas: sp('amaltas', 'Amaltas (Golden shower)', {
-    internode: 0.4, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.08, droop: 0.15, noise: 0.22,
+    pipeExp: 2.03, internode: 0.4, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.08, droop: 0.15, noise: 0.22,
     shed: 0.2, stepsAt100: 28,
     bark: { style: 'maple', tint: '#9a9284', scale: 0.9, depth: 0.8 },
     leaf: { shape: 'amaltas', color: '#4a7a2a', size: 0.16, perBud: 5, colorVar: 0.18, droop: 0.75, flowers: '#f2c81a', flowerAmount: 0.55 },
@@ -346,10 +346,10 @@ export const SPECIES = {
   }),
   chir: sp('chir', 'Chir pine', {
     internode: 0.48, apical: 0.76, phyllotaxis: 'whorl', whorlCount: 5, whorlEvery: 3, branchAngle: 60,
-    lightSeek: 0.22, gravitropism: 0.08, plagio: 0.15, noise: 0.14, shed: 0.25, branchLength: 0.8, crownShade: 0.08,
+    lightSeek: 0.22, gravitropism: 0.08, plagio: 0.15, noise: 0.14, shed: 0.12, branchLength: 0.8, crownShade: 0.035,
     budLife: 2, flare: 0.4, buttress: 0.2, stepsAt100: 38,
     bark: { style: 'pine', tint: '#c8a090', scale: 1.2, depth: 1.1 },
-    leaf: { type: 'needle', shape: 'chir', color: '#5a7a34', size: 0.3, perBud: 6, colorVar: 0.15, leafAge: 3, droop: 0.2, lightNeed: 0.1 },
+    leaf: { type: 'needle', shape: 'chir', color: '#5a7a34', size: 0.3, perBud: 8, colorVar: 0.15, leafAge: 3, droop: 0.2, lightNeed: 0.1 },
   }),
   eucalyptus: sp('eucalyptus', 'Eucalyptus (Nilgiri)', {
     internode: 0.5, apical: 0.66, branchAngle: 35, lightSeek: 0.3, gravitropism: 0.15, noise: 0.18, crownShade: 0.08,
@@ -442,23 +442,25 @@ export const SPECIES = {
     leaf: { shape: 'hoak', color: '#5a7050', size: 0.1, perBud: 6, colorVar: 0.2 },
   }),
   rubber: sp('rubber', 'Rubber tree', {
-    internode: 0.45, apical: 0.62, branchAngle: 45, lightSeek: 0.28, gravitropism: 0.1, noise: 0.16, crownShade: 0.08,
-    shed: 0.2, stepsAt100: 36,
+    internode: 0.45, apical: 0.62, branchAngle: 45, lightSeek: 0.28, gravitropism: 0.1, noise: 0.16, crownShade: 0.025,
+    shed: 0.1, stepsAt100: 36,
     bark: { style: 'beech', tint: '#b8b2a4', scale: 1.0, depth: 0.6 },
     leaf: { shape: 'rubber', color: '#3a6a26', size: 0.15, perBud: 5, colorVar: 0.2 },
   }),
   tea: sp('tea', 'Tea bush (pruned)', {
-    internode: 0.12, apical: 0.4, branchAngle: 55, lightSeek: 0.3, gravitropism: 0.12, plagio: 0.3, noise: 0.25,
-    maxShoot: 2, tipRadius: 0.003, flare: 0, buttress: 0, pruneHeight: 1.1, shed: 0.08, budLife: 4, stepsAt100: 14,
+    internode: 0.08, apical: 0.46, phyllotaxis: 'opposite', lateralChance: 0.7, branchAngle: 55, lightSeek: 0.3, gravitropism: 0.12, plagio: 0.1, noise: 0.25,
+    maxShoot: 2, tipRadius: 0.003, flare: 0, buttress: 0, pruneHeight: 0.94, shed: 0.08, budLife: 4,
+    shadeDensity: 0.075, crownShade: 0.03, matureAge: 12, stepsAt100: 10,
     bark: { style: 'maple', tint: '#7a6a5a', scale: 0.4, depth: 0.7 },
-    leaf: { shape: 'tea', color: '#2a5a1c', size: 0.06, perBud: 6, colorVar: 0.2, leafAge: 3, lightNeed: 0.1 },
+    leaf: { shape: 'tea', color: '#2a5a1c', size: 0.037, perBud: 5, colorVar: 0.2, leafAge: 5, lightNeed: 0.06 },
   }),
   coffee: sp('coffee', 'Coffee shrub', {
-    internode: 0.2, apical: 0.7, phyllotaxis: 'opposite', lateralChance: 1, branchAngle: 70, droop: 0.25,
-    lightSeek: 0.2, gravitropism: 0.08, noise: 0.12, tipRadius: 0.003, flare: 0, budLife: 5, stepsAt100: 22,
+    internode: 0.123, apical: 0.55, phyllotaxis: 'opposite', lateralChance: 0.49, branchAngle: 78, droop: 0.025,
+    lightSeek: 0.1, branchLength: 0.65, plagio: 0.21, shadeDensity: 0.05, crownShade: 0.004, shed: 0.01,
+    gravitropism: 0.08, noise: 0.12, tipRadius: 0.003, flare: 0, budLife: 7, matureAge: 12, stepsAt100: 9,
     bark: { style: 'maple', tint: '#8a7a6a', scale: 0.4, depth: 0.7 },
-    leaf: { shape: 'coffee', color: '#1f4a16', size: 0.1, perBud: 5, colorVar: 0.15, leafAge: 3 },
-    fruit: { color: '#c01c1c', color2: '#8a1a1a', size: 0.015, shape: 'round', chance: 0.3, cluster: 8, hang: 0.02 },
+    leaf: { shape: 'coffee', color: '#1f4a16', size: 0.064, perBud: 4, colorVar: 0.15, leafAge: 7, lightNeed: 0.06 },
+    fruit: { color: '#c01c1c', color2: '#8a1a1a', size: 0.015, shape: 'round', chance: 0.06, cluster: 5, hang: 0.02 },
   }),
   mangrove: sp('mangrove', 'Mangrove (stilt roots)', {
     internode: 0.34, apical: 0.45, branchAngle: 50, lightSeek: 0.3, gravitropism: 0.08, noise: 0.24, shed: 0.18,
@@ -469,14 +471,14 @@ export const SPECIES = {
   // ── avenue trees of South India ──
   raintree: sp('raintree', 'Rain tree (Samanea saman)', {
     // a vast, flat-topped umbrella much wider than tall on a short trunk
-    internode: 0.52, apical: 0.42, branchAngle: 52, lightSeek: 0.4, gravitropism: 0.11, plagio: 0.38, noise: 0.24,
+    pipeExp: 2.1, internode: 0.52, apical: 0.42, branchAngle: 52, lightSeek: 0.4, gravitropism: 0.11, plagio: 0.38, noise: 0.24,
     irregularity: 0.3, shed: 0.2, flare: 1.0, buttress: 0.7, thickness: 1.3, stepsAt100: 42,
     leaf: { shape: 'raintree', color: '#355f22', size: 0.15, perBud: 7, colorVar: 0.16, droop: 0.15, flowers: '#e86a9a', flowerAmount: 0.25 },
     fruit: { color: '#2a1a12', color2: '#3e2a1c', size: 0.022, shape: 'pod', length: 8, chance: 0.03, cluster: 2, hang: 0.12 },
   }),
   pungam: sp('pungam', 'Pungam (Pongamia)', {
     // short trunk, low dense crown of arching, drooping branches
-    internode: 0.36, apical: 0.46, branchAngle: 48, lightSeek: 0.3, gravitropism: 0.1, droop: 0.2, plagio: 0.2, noise: 0.22,
+    pipeExp: 2.07, internode: 0.36, apical: 0.46, branchAngle: 48, lightSeek: 0.3, gravitropism: 0.1, droop: 0.2, plagio: 0.2, noise: 0.22,
     shed: 0.16, flare: 0.6, buttress: 0.3, stepsAt100: 32,
     leaf: { shape: 'pungam', color: '#2f5c1c', size: 0.16, perBud: 6, colorVar: 0.22, droop: 0.5, leafAge: 2, flowers: '#d8b0d8', flowerAmount: 0.18 },
     fruit: { color: '#8a7a52', color2: '#6e5e3e', size: 0.03, shape: 'pod', length: 2.2, chance: 0.06, cluster: 3, hang: 0.15 },
@@ -538,7 +540,7 @@ export function speciesDefaults(name) {
 const STEM = {
   pine: 1.45, chir: 1.65, spruce: 1.4, deodar: 1.4, cypress: 1.35, poplar: 1.55,
   eucalyptus: 1.7, casuarina: 1.4, moringa: 1.6, semal: 1.6, kapok: 1.3, badam: 1.2,
-  birch: 1.25, kadam: 1.3, rubber: 1.3, teak: 1.3, sal: 1.2, ashoka: 1.25, jackfruit: 1.2,
+  birch: 1.25, kadam: 1.3, rubber: 1.3, teak: 1.4, sal: 1.2, ashoka: 1.25, jackfruit: 1.2,
 };
 for (const [k, v] of Object.entries(STEM)) if (SPECIES[k]) SPECIES[k].stem = v;
 
@@ -546,7 +548,7 @@ for (const [k, v] of Object.entries(STEM)) if (SPECIES[k]) SPECIES[k].stem = v;
 // stands self-prune; without it teak, sal and rubber grew as low brooms of
 // long whips from the ground up.
 const BOLE = {
-  teak: 0.3, sal: 0.3, rubber: 0.25, kadam: 0.22, eucalyptus: 0.35, semal: 0.3, kapok: 0.3,
+  teak: 0.36, sal: 0.3, rubber: 0.25, kadam: 0.22, eucalyptus: 0.35, semal: 0.3, kapok: 0.3,
   jamun: 0.12, arjuna: 0.1, mahua: 0.1, jackfruit: 0.14, poplar: 0.15, birch: 0.12, beech: 0.12,
   ashoka: 0.1, shisham: 0.12, chir: 0.25, pine: 0.2, casuarina: 0.1, raintree: 0.08, badam: 0.1, copperpod: 0.1,
 };
@@ -561,3 +563,18 @@ for (const k of Object.keys(BARK_RECIPES)) {
   sp.bark = { ...sp.bark, style: k, tint: '#ffffff', depth: +(BARK_RECIPES[k].depth * 2.0).toFixed(2) };
 }
 
+// Retain progressively sparser sprays on older, partially shaded shoots.
+// Keep open-grown umbrella crowns and strongly tiered species distinct.
+const crownProfiles = [
+  // leafy seasons, minimum light, species
+  [3, 0.15, ['oak', 'peepal', 'amla', 'sandalwood', 'shisham', 'banyan', 'arjuna', 'palash', 'sal', 'mangrove']],
+  [4, 0.10, ['beech', 'ficus', 'mahua', 'saraca', 'guava', 'litchi', 'hoak', 'mango', 'tamarind', 'cherry']],
+  [5, 0.07, ['jamun', 'neem', 'jackfruit', 'bael', 'birch', 'maple', 'amaltas', 'rubber', 'willow']],
+  [6, 0.06, ['pine', 'chir', 'casuarina']],
+];
+for (const [leafAge, lightNeed, names] of crownProfiles) {
+  for (const name of names) {
+    const leaf = SPECIES[name].leaf;
+    Object.assign(leaf, { fullSprayAge: leaf.leafAge, leafAge, lightNeed });
+  }
+}

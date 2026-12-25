@@ -79,5 +79,5 @@ export function leafStemDistances(m) {
 
 // a spread of habits: broadleaf domes, umbrella crowns, conifers, tiered,
 // weeping, pinnate and bipinnate leaves, banyan roots
-export const SAMPLE = ['oak', 'pine', 'willow', 'mango', 'peepal', 'tamarind', 'neem', 'gulmohar', 'kadam', 'banyan', 'raintree', 'badam'];
+export const SAMPLE = ['oak', 'pine', 'willow', 'mango', 'peepal', 'tamarind', 'neem', 'gulmohar', 'kadam', 'banyan', 'raintree', 'badam', 'teak'];
 export const pick = () => (process.env.FOREST_TEST_ALL ? SPECIES_LIST : SAMPLE);

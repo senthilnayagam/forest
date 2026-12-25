@@ -1,3 +1,5 @@
+import { clampExportColors } from '../src/export-colors.js';
+
 // Minimal glTF 2.0 binary (GLB) writer for the tree meshes: indexed
 // triangles with POSITION / NORMAL / TEXCOORD_0 / COLOR_0, PBR materials with
 // embedded PNG textures, and a node hierarchy (one node per LOD).
@@ -44,7 +46,11 @@ export class GLBWriter {
     const attributes = { POSITION: this._accessor(new Float32Array(a.position.array), 'VEC3', 3, { target: 34962, minmax: true }) };
     if (a.normal) attributes.NORMAL = this._accessor(new Float32Array(a.normal.array), 'VEC3', 3, { target: 34962 });
     if (a.uv) attributes.TEXCOORD_0 = this._accessor(new Float32Array(a.uv.array), 'VEC2', 2, { target: 34962 });
-    if (a.color) attributes.COLOR_0 = this._accessor(new Float32Array(a.color.array), a.color.itemSize === 4 ? 'VEC4' : 'VEC3', a.color.itemSize, { target: 34962 });
+    if (a.color) {
+      const color = a.color.clone();
+      clampExportColors(color);
+      attributes.COLOR_0 = this._accessor(color.array, color.itemSize === 4 ? 'VEC4' : 'VEC3', color.itemSize, { target: 34962 });
+    }
     const prim = { attributes, material, mode: 4 };
     if (geometry.index) {
       const n = a.position.count;

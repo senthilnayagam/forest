@@ -19,7 +19,10 @@ import { makeRng } from './rng.js';
 const MAX_NODES = 36000;
 
 export function seasonsForAge(p, age) {
-  return Math.max(2, Math.round(p.stepsAt100 * Math.pow(Math.max(age, 1) / 100, 0.62)));
+  // Managed shrubs reach their clipped size much earlier than forest trees.
+  const maturity = p.matureAge ?? 100;
+  const fraction = Math.max(age, 1) / maturity;
+  return Math.max(2, Math.round(p.stepsAt100 * Math.pow(p.matureAge ? Math.min(1, fraction) : fraction, 0.62)));
 }
 
 function norm(v) {
@@ -239,7 +242,9 @@ export function growTree(p, age, seed) {
     // droop: grows with order and with length along the shoot (weeping)
     if (p.droop > 0 && order > 0) {
       const w = p.droop * Math.min(1, order / 2) * (0.35 + Math.min(1, along / 6));
-      v[1] -= w;
+      // In weeping crowns the scaffold limbs remain upright while the
+      // higher-order shoots turn down into hanging curtains.
+      v[1] -= p.weeping && order < 3 ? w * (order === 1 ? 0.08 : 0.35) : w;
     }
     // plagiotropism: side branches flatten out (umbrella / layered crowns)
     if (p.plagio > 0 && order > 0) v[1] -= d[1] * p.plagio * 1.5;
@@ -551,20 +556,21 @@ export function growBamboo(p, age, seed) {
     const rr = Math.sqrt(rng.next()) * p.clumpRadius;
     const ox = Math.cos(az) * rr, oz = Math.sin(az) * rr;
     const H = p.culmHeight * (0.55 + 0.45 * rng.next()) * ageF;
-    const lean = (4 + 18 * (rr / p.clumpRadius) + rng.next() * 6) * Math.PI / 180;
+    const lean = (0.5 + 6 * (rr / p.clumpRadius) + rng.next() * 2) * Math.PI / 180;
     const R = p.culmRadius * (0.6 + 0.4 * (H / p.culmHeight));
     const seg = 0.45;
     const n = Math.max(3, Math.round(H / seg));
-    let x = ox, y = 0.05, z = oz;
-    let parent = 0, apical = 0;
+    let x = ox, y = -0.08, z = oz;
+    // Join the shared rhizome underground. Each cane emerges vertically
+    // from its own base rather than fanning out from a single visible knot.
+    let parent = add(x, y, z, [0, 1, 0], 0, 1, 0, 0, R);
     for (let i = 0; i < n; i++) {
       const t = i / n;
-      const a = lean + p.culmArch * t * t * 1.3;
+      const a = lean + p.culmArch * t * t * t * 1.3;
       const d = [Math.sin(a) * Math.cos(az), Math.cos(a), Math.sin(a) * Math.sin(az)];
       x += d[0] * seg; y += d[1] * seg; z += d[2] * seg;
-      const id = add(x, y, z, d, parent, 1, 0, apical, R * (1 - 0.6 * t));
-      parent = id; apical = 1;
-      if (t > 0.3 && rng.next() < 0.75) twigs.push([id, az + rng.signed() * 1.6, t]);
+      parent = add(x, y, z, d, parent, 1, 0, 1, R * (1 - 0.6 * t));
+      if (t > 0.44 && rng.next() < 0.83) twigs.push([parent, az + rng.signed() * 1.6, t]);
     }
     N[parent].bud = 1;
   }
@@ -617,18 +623,22 @@ export function addRoots(out, p, rng) {
     }
     const n = Math.min(cand.length, Math.round(p.aerialRoots));
     for (let k = 0; k < n; k++) {
-      const i = cand[Math.floor(rng.next() * cand.length)];
+      // Give each aerial root its own attachment site.
+      const pick = Math.floor(rng.next() * cand.length);
+      const i = cand[pick];
+      cand[pick] = cand[cand.length - 1];
+      cand.pop();
       const [x, y, z] = P(i);
       const pillar = rng.next() < (p.pillarFrac ?? 0.35);
       const len = pillar ? y + 0.3 : y * (0.2 + rng.next() * 0.55);
-      const r = pillar ? Math.min(out.radius[i] * 0.9, 0.05 + rng.next() * 0.13) : 0.006 + rng.next() * 0.012;
+      const r = pillar ? Math.min(out.radius[i] * 0.95, 0.06 + rng.next() * 0.15) : 0.006 + rng.next() * 0.012;
       const segs = Math.max(2, Math.round(len / 0.6));
       let parent = i, cx = x, cz = z;
       const wob = rng.next() * 6.28;
       for (let s = 1; s <= segs; s++) {
         const t = s / segs;
         cx += Math.sin(wob + t * 4) * 0.03; cz += Math.cos(wob + t * 3) * 0.03;
-        parent = push(cx, y - len * t, cz, parent, r * (pillar ? 1 + 0.35 * t : 1 - 0.4 * t), s > 1 ? 1 : 0);
+        parent = push(cx, y - len * t, cz, parent, r * (pillar ? 1 + 0.45 * t + 0.65 * t ** 6 : 1 - 0.4 * t), s > 1 ? 1 : 0);
       }
     }
   }
@@ -640,23 +650,26 @@ export function addRoots(out, p, rng) {
         const i = trunk[Math.floor(rng.next() * trunk.length)];
         const A = P(i);
         const az = (k / p.stiltRoots) * Math.PI * 2 + rng.signed() * 0.3;
-        const dist = 1.1 + rng.next() * 1.4 + A[1] * 0.4;
+        const dist = Math.min(1, out.height / 5) * (0.65 + rng.next() * 1.25 + A[1] * 0.3);
         const ox = Math.cos(az), oz = Math.sin(az);
-        const C = [A[0] + ox * dist * 0.55, A[1] + 0.35, A[2] + oz * dist * 0.55];
+        const reach = dist * rng.range(0.45, 0.86);
+        const bend = dist * rng.signed() * 0.26;
+        const C = [A[0] + ox * reach - oz * bend, A[1] * rng.range(0.72, 1.12), A[2] + oz * reach + ox * bend];
         const E = [ox * dist, -0.25, oz * dist];
-        const r = 0.03 + rng.next() * 0.03;
+        const r = Math.min(out.radius[i] * 0.7, rng.range(0.025, 0.085));
         let parent = i;
         for (let s = 1; s <= 7; s++) {
           const t = s / 7, u = 1 - t;
           const x = u * u * A[0] + 2 * u * t * C[0] + t * t * E[0];
           const y = u * u * A[1] + 2 * u * t * C[1] + t * t * E[1];
           const z = u * u * A[2] + 2 * u * t * C[2] + t * t * E[2];
-          parent = push(x, y, z, parent, r * (1 + 0.2 * t), s > 1 ? 1 : 0);
+          parent = push(x, y, z, parent, r * (1 + 0.4 * u * u - 0.25 * t), s > 1 ? 1 : 0);
         }
       }
     }
   }
   if (!add.length) return out;
+  out.rootStart = N0; // appended roots never carry leaves
   const M = N0 + add.length;
   const grow = (a, T, k = 1) => { const b = new T(M * k); b.set(a); return b; };
   out.pos = grow(out.pos, Float32Array, 3); out.dir = grow(out.dir, Float32Array, 3);

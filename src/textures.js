@@ -138,31 +138,38 @@ function recipeBark(R, seed) {
     // fv = how many times a ridge splits/merges along it.
     const warp = makeFbm(seed + 3, 3, 2, 3);
     const cells = makeCells(seed + 5, R.fu, R.fv, 0.95);
-    const cross = makeCells(seed + 9, R.fu * 2, R.fv * 6, 0.9);
     const dark = S('dark'), mid = S('mid'), lite = S('lite');
     const wid = 0.16 + 0.1 * (1 - R.depth);
     return (u, v) => {
       const w = warp(u, v) - 0.5;
-      const uu = (((u + w * R.warp + (R.twist || 0) * v) % 1) + 1) % 1;
+      // Bend the furrows back into register at each tile boundary.
+      const twist = R.twist ? R.twist * Math.sin(v * 2 * Math.PI) / (2 * Math.PI) : 0;
+      const uu = u + w * R.warp + twist;
       const vv = (((v + w * R.warp * 0.5) % 1) + 1) % 1;
       const [f1, f2, cid] = cells(uu, vv);
       // distance to furrow, measured mostly across (furrows are vertical)
       const e = f2 - f1;
-      const wv = wid * (0.75 + 0.5 * n1(u, v));
+      const mottling = n1(u, v);
+      const g = grain(uu, v);
+      const wv = wid * (0.5 + 0.65 * mottling + 0.35 * g);
       let ridge = smooth(0.0, wv, e);
       // ridge tops are rounded, flanks fall steeply into the furrow
       let h = Math.sqrt(ridge);
       // horizontal checks cut each ridge into blocks (tamarind, mango, neem)
       if (R.cross > 0) {
-        const K = R.fv * 1.8 * (0.7 + 0.6 * cid);
-        const q = (((vv * K + cid * 7.31 + n1(u, v) * 0.6) % 1) + 1) % 1;
+        const K = Math.round(R.fv * 1.8 * (0.7 + 0.6 * cid));
+        const q = (vv * K + cid * 7.31 + mottling * 0.6) % 1;
         const chk = smooth(0.035, 0.0, Math.min(q, 1 - q)) * smooth(0.2, 0.6, cid + R.cross - 0.5) * smooth(0.3, 0.8, ridge);
         h *= 1 - chk * 0.75; ridge *= 1 - chk * 0.8;
       }
-      const g = grain(uu, v);
+      // Narrow secondary splits run with the grain and taper out where
+      // the grain fades. Cut the same mark in both the albedo and relief.
+      const split = smooth(0.36, 0.19, g) * smooth(0.26, 0.58, mottling) * R.depth;
+      ridge *= 1 - 0.65 * split;
+      h *= 1 - 0.48 * split;
       h = h * (0.75 + 0.25 * g) + fine(u, v) * 0.02;
       let c = mix(dark, mid, smooth(0.0, 0.5, ridge));
-      c = mix(c, lite, smooth(0.55, 1.0, ridge) * (0.45 + 0.55 * n1(u, v)));
+      c = mix(c, lite, smooth(0.55, 1.0, ridge) * (0.45 + 0.55 * mottling));
       c = mix(c, lite, (g - 0.5) * 0.18 * ridge);
       return { h, c };
     };
@@ -176,7 +183,7 @@ function recipeBark(R, seed) {
       const w = warp(u, v) - 0.5;
       const uu = ((u + w * 0.1) % 1 + 1) % 1, vv = ((v + w * 0.08) % 1 + 1) % 1;
       const [f1, f2, id] = cells(uu, vv);
-      const gap = R.gap * (0.6 + 0.8 * fine(u * 0.5, v * 0.5));
+      const gap = R.gap * (0.6 + 0.8 * fine(u, v));
       const e = smooth(0.0, gap, f2 - f1);
       const dome = 1 - smooth(0.0, 0.8, f1);
       const g = grain(u, v);
@@ -208,7 +215,7 @@ function recipeBark(R, seed) {
       const m = mot(u, v);
       let c = mix(a, b, smooth(0.25, 0.75, m) * R.mottle + (1 - R.mottle) * 0.5 + (fine(u, v) - 0.5) * 0.25);
       let h = 0.5 + (m - 0.5) * 0.12 + fine(u, v) * 0.04;
-      if (R.patches) { const p = smooth(0.5, 0.58, mot(((u * 0.5 + 0.3) % 1), v)); c = mix(c, patchC, p * 0.5); }
+      if (R.patches) { const p = smooth(0.5, 0.58, mot(u + 0.3, v)); c = mix(c, patchC, p * 0.5); }
       if (R.lent) { // horizontal lenticel dashes
         const [f1, , id] = lent(u, v);
         const k = id < R.lent * 0.6 ? smooth(0.32, 0.12, f1) : 0;
@@ -666,6 +673,17 @@ function shade(hexc, f, hueShift = 0) {
   return '#' + c.getHexString();
 }
 
+// Draw a curved centre line and return its exact attachment points.
+// The linear y coordinate keeps the spacing of opposite leaf pairs intact.
+function sprigAxis(ctx, S, y0, y1, lean, bow) {
+  const base = S * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(base, S * y0);
+  ctx.quadraticCurveTo(base + S * bow, S * (y0 + y1) / 2, base + S * lean, S * y1);
+  ctx.stroke();
+  return t => [base + S * t * (2 * (1 - t) * bow + t * lean), S * (y0 + (y1 - y0) * t)];
+}
+
 // Draws one card: a short twig carrying several leaves / needles.
 function drawSprig(ctx, S, shape, type, color, rng, variant) {
   const twig = '#4a3a2c';
@@ -691,21 +709,17 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     // twig up the middle, needles around it
     ctx.strokeStyle = twig;
     ctx.lineWidth = S * 0.018;
-    ctx.beginPath();
-    ctx.moveTo(S * 0.5, S * 0.98);
-    ctx.quadraticCurveTo(S * (0.5 + rng.signed() * 0.05), S * 0.5, S * (0.5 + rng.signed() * 0.04), S * 0.06);
-    ctx.stroke();
-    const n = long ? 70 : 160;
+    const axis = sprigAxis(ctx, S, 0.98, 0.06, rng.signed() * 0.085, rng.signed() * 0.075);
+    const n = long ? 105 : 160;
     for (let i = 0; i < n; i++) {
       const t = Math.pow(rng.next(), 0.9);
-      const y = S * (0.96 - t * 0.88);
-      const x = S * 0.5;
+      const [x, y] = axis(t);
       const side = rng.chance(0.5) ? 1 : -1;
       const ang = side * (long ? 0.35 + rng.next() * 0.5 : 0.7 + rng.next() * 0.6) - (long ? 0 : 0.2 * side);
-      const L = S * (long ? 0.28 + rng.next() * 0.12 : 0.12 + rng.next() * 0.05) * (1 - t * 0.35);
+      const L = Math.min(y - S * 0.02, S * (long ? 0.28 + rng.next() * 0.12 : 0.12 + rng.next() * 0.05) * (1 - t * 0.35));
       const tone = 0.75 + rng.next() * 0.45;
       ctx.strokeStyle = shade(color, tone, rng.signed() * 0.015);
-      ctx.lineWidth = S * (long ? 0.008 : 0.01);
+      ctx.lineWidth = S * (long ? 0.012 : 0.011);
       ctx.beginPath();
       ctx.moveTo(x, y);
       const ex = x + Math.sin(ang) * L, ey = y - Math.cos(ang) * L;
@@ -790,20 +804,25 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
     const nl = shape === 'raintree' ? 6 : 10;
     ctx.strokeStyle = twig;
     ctx.lineWidth = S * 0.012;
-    ctx.beginPath(); ctx.moveTo(S * 0.5, S * 0.98); ctx.lineTo(S * 0.5, S * 0.1); ctx.stroke();
-    for (let p = 0; p < 6; p++) {
-      const y0 = S * (0.85 - p * 0.13);
+    const axis = sprigAxis(ctx, S, 0.98, 0.2, rng.signed() * 0.095, rng.signed() * 0.12);
+    const pairs = [6, 5, 7, 6][variant];
+    for (let p = 0; p < pairs; p++) {
+      const f = p / (pairs - 1);
+      const [x0, y0] = axis(0.15 + 0.85 * f);
       for (const s of [-1, 1]) {
-        const ang = s * (1.0 + rng.signed() * 0.15);
-        const len = S * 0.34 * (1 - p * 0.06);
+        const ang = s * (1.11 - 0.19 * f + rng.signed() * 0.15);
+        // Reserve room for the upper leaflet of the last pair so the
+        // adjacent atlas cell never clips a spray into a straight line.
+        const room = y0 - S * (0.015 + 0.048 * big);
+        const len = Math.min(S * 0.34 * (1 - 0.34 * f) * rng.range(0.9, 1.08), room / Math.cos(ang));
         ctx.strokeStyle = shade(color, 0.7);
         ctx.lineWidth = S * 0.005;
-        ctx.beginPath(); ctx.moveTo(S * 0.5, y0);
-        const ex = S * 0.5 + Math.sin(ang) * len, ey = y0 - Math.cos(ang) * len;
+        ctx.beginPath(); ctx.moveTo(x0, y0);
+        const ex = x0 + Math.sin(ang) * len, ey = y0 - Math.cos(ang) * len;
         ctx.lineTo(ex, ey); ctx.stroke();
         for (let k = 1; k < nl; k++) {
           const t = k / nl;
-          const lx = S * 0.5 + Math.sin(ang) * len * t, ly = y0 - Math.cos(ang) * len * t;
+          const lx = x0 + Math.sin(ang) * len * t, ly = y0 - Math.cos(ang) * len * t;
           for (const s2 of [-1, 1]) {
             ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.3);
             ctx.beginPath();
@@ -824,19 +843,15 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
   const single = nLeaves === 1;
   ctx.strokeStyle = twig;
   ctx.lineWidth = S * 0.014;
-  ctx.beginPath();
-  ctx.moveTo(S * 0.5, S);
-  const tipX = S * (0.5 + rng.signed() * 0.06);
-  ctx.quadraticCurveTo(S * 0.5, S * 0.6, tipX, single ? S * 0.85 : S * 0.25);
-  ctx.stroke();
+  const lean = single ? 0 : (variant - 1) * 0.075 + rng.signed() * 0.04;
+  const axis = sprigAxis(ctx, S, 1, single ? 0.92 : 0.32, lean, single ? 0 : rng.signed() * 0.12);
   const big = cfg ? cfg.big : shape === 'maple' ? 0.42 : shape === 'oak' ? 0.4 : shape === 'poplar' ? 0.34 : 0.36;
   for (let i = 0; i < nLeaves; i++) {
-    const t = single ? 0 : (i + 0.5) / nLeaves;
-    const y = S * (single ? 0.92 : 0.95 - t * 0.68);
-    const x = S * 0.5 + (tipX - S * 0.5) * t;
-    const side = single ? 0 : (i % 2 ? 1 : -1);
-    const isTip = i === nLeaves - 1 && !single;
-    const ang = Math.PI + (isTip ? rng.signed() * 0.15 : side * (0.6 + rng.next() * 0.5));
+    const isTip = i === nLeaves - 1;
+    const t = isTip ? 1 : 0.15 + 0.85 * (i + rng.signed() * 0.16) / (nLeaves - 1);
+    const [x, y] = axis(t);
+    const side = (i + variant) % 2 ? 1 : -1;
+    const ang = Math.PI + (isTip ? lean + rng.signed() * 0.15 : side * (0.8 - t * 0.28 + rng.next() * 0.48));
     const sizeF = (single ? 1.9 : 1) * (0.8 + rng.next() * 0.35) * (shape === 'willow' || shape === 'olive' ? 0.9 : 1);
     const len = S * big * sizeF * (shape === 'willow' ? 1.25 : 1);
     const wid = len * (cfg ? cfg.w : shape === 'willow' ? 0.18 : shape === 'olive' ? 0.2 : shape === 'poplar' ? 0.48 : shape === 'birch' ? 0.38 : shape === 'beech' ? 0.36 : 0.4);

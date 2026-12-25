@@ -16,6 +16,8 @@ import { WEATHER } from './environment.js';
 import { createDemoUI } from './demo-ui.js';
 import { Fields, FARMS } from './fields.js';
 import { PLANTS } from './plants.js';
+import { createTreeUpdates, exportLevels } from './tree-editor.js';
+import { clampExportColors } from './export-colors.js';
 
 // ── renderer / scene ─────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -449,6 +451,7 @@ function rebuildHero() {
 let detailTimer = 0;
 function scheduleDetail() {
   clearTimeout(detailTimer);
+  if (updates.busy) return;
   if (params.get('nodetail') === '1') { asset.ready = true; return; }
   detailTimer = setTimeout(() => {
     const t0 = performance.now();
@@ -478,17 +481,23 @@ function rebuildForest() {
   forest.build(asset, { count: state.forestCount, radius: state.forestRadius }, mats, env.shared);
 }
 
-let genToken = 0;
 let framed = false;
-async function regenerate({ remeshOnly = false, frame = false } = {}) {
-  const tok = ++genToken;
-  asset.ready = false;
+const updates = createTreeUpdates({
+  grow: () => grow(P, state.age, state.seed),
+  invalidate() {
+    clearTimeout(detailTimer);
+    asset.ready = false;
+  },
+  hasSkeleton: () => !!asset.sk,
+  apply: applyTree,
+});
+const { regenerate, regrow, remesh } = updates;
+
+function applyTree(skeleton, frame) {
   const t0 = performance.now();
-  if (!remeshOnly || !asset.sk) {
-    const sk = await grow(P, state.age, state.seed);
-    if (tok !== genToken) return;
-    asset.sk = sk;
-    asset.simMs = sk.ms;
+  if (skeleton) {
+    asset.sk = skeleton;
+    asset.simMs = skeleton.ms;
   }
   const sk = asset.sk;
   updateTextures();
@@ -501,7 +510,7 @@ async function regenerate({ remeshOnly = false, frame = false } = {}) {
   const R = Math.max(asset.height, asset.extent * 2) * 0.7 + 2;
   if (state.mode !== 'Jungle') env.fitShadow(new THREE.Vector3(0, asset.height * 0.45, 0), R);
   if (frame || !framed) frameTree();
-  asset.meshMs = performance.now() - t0 - (remeshOnly ? 0 : asset.simMs);
+  asset.meshMs = performance.now() - t0;
   updateStats();
   scheduleDetail();
 }
@@ -610,15 +619,17 @@ function exportMaterial(m) {
 }
 function exportGeometry(g) {
   const c = g.clone();
+  clampExportColors(c.attributes.color);
   c.deleteAttribute('wind');
   return c;
 }
 async function exportGLB(all) {
+  await updates.flush();
   if (asset.lods.length < 4) { buildLods(true); }
   const root = new THREE.Group();
   root.name = `${state.species}_${state.seed}_${state.age}y`;
   const eb = exportMaterial(mats.bark), el = exportMaterial(mats.leaf);
-  const lodsToExport = all ? asset.lods.map((l, i) => [l, i]) : [[asset.lods[Math.max(0, ['LOD 0', 'LOD 1', 'LOD 2', 'LOD 3'].indexOf(state.view))], 0]];
+  const lodsToExport = exportLevels(asset.lods, all, state.view, lodObject?.getCurrentLevel());
   const dists = [0, 1.6, 3.5, 7].map((x) => x * asset.height);
   for (const [lod, i] of lodsToExport) {
     const g = new THREE.Group();
@@ -697,10 +708,6 @@ const BARK_STYLES = ['oak', 'birch', 'pine', 'spruce', 'poplar', 'willow', 'mapl
   'arjuna', 'eucalyptus', 'guava', 'palm', 'coconut', 'palmyra', 'date', 'areca', 'banana', 'bamboo', ...Object.keys(BARK_RECIPES).filter((k) => k !== 'olive')];
 const LEAF_SHAPES = ['oak', 'birch', 'pine', 'spruce', 'poplar', 'willow', 'maple', 'beech', 'cypress', 'acacia', 'cherry', 'olive'];
 const LEAF_TYPE = { pine: 'needle', spruce: 'needle', cypress: 'scale' };
-
-let regrowTimer = 0;
-const regrow = () => { clearTimeout(regrowTimer); regrowTimer = setTimeout(() => regenerate(), 90); };
-const remesh = () => { clearTimeout(regrowTimer); regrowTimer = setTimeout(() => regenerate({ remeshOnly: true }), 60); };
 
 function rebuildGUI() {
   if (gui) gui.destroy();

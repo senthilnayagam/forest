@@ -46,3 +46,49 @@ test('--lods split writes one file per LOD', () => {
   execFileSync(process.execPath, [CLI, 'gen', 'neem', '--age', '12', '--lods', 'split', '--tex', '64', '--quiet', '--out', out]);
   assert.deepEqual(fs.readdirSync(out).sort(), [0, 1, 2, 3].map((k) => `neem_1234_12y_lod${k}.glb`));
 });
+
+function outputDir(t) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'forest-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  return out;
+}
+
+test('--count rejects invalid values before writing trees or plants', (t) => {
+  const out = outputDir(t);
+  for (const [cmd, name] of [['gen', 'oak'], ['plant', 'wheat']]) {
+    for (const count of ['typo', '0', '-2', '1.5']) {
+      const result = run(cmd, name, '--count', count, '--out', out);
+      assert.equal(result.status, 1, `${cmd} --count ${count}`);
+      assert.match(result.stderr, /--count/);
+    }
+  }
+  assert.deepEqual(fs.readdirSync(out), []);
+});
+
+test('shrub age agrees across filename, GLB and JSON with and without --age', (t) => {
+  const out = outputDir(t);
+  for (const [age, args] of [[6, []], [10, ['--age', '10']]]) {
+    execFileSync(process.execPath, [CLI, 'gen', 'hibiscus', ...args, '--tex', '64', '--json', '--out', out]);
+    const base = path.join(out, `hibiscus_1234_${age}y`);
+    const glb = glbJson(base + '.glb');
+    assert.equal(glb.nodes[glb.scenes[glb.scene].nodes[0]].extras.age, age);
+    assert.equal(JSON.parse(fs.readFileSync(base + '.json', 'utf8')).age, age);
+  }
+});
+
+test('--tris never increases triangle counts at more distant LODs', (t) => {
+  const out = outputDir(t);
+  execFileSync(process.execPath, [CLI, 'gen', 'oak', '--lods', 'all', '--tris', '4000', '--tex', '64', '--out', out]);
+  const glb = glbJson(path.join(out, 'oak_1234_60y_lods.glb'));
+  let previous = 4000;
+  for (let k = 0; k < 4; k++) {
+    const lod = glb.nodes.find((node) => node.name === `LOD${k}`);
+    const triangles = lod.children.reduce((sum, id) => {
+      const prim = glb.meshes[glb.nodes[id].mesh].primitives[0];
+      return sum + glb.accessors[prim.indices ?? prim.attributes.POSITION].count / 3;
+    }, 0);
+    assert.equal(lod.extras.triangles, triangles);
+    assert.ok(triangles > 0 && triangles <= previous, `LOD${k} has ${triangles} triangles, expected 1–${previous}`);
+    previous = triangles;
+  }
+});

@@ -9,6 +9,7 @@ export function makeRng(seed) {
   };
   return {
     next,
+    reset: (newSeed) => { a = (newSeed >>> 0) || 1; },
     range: (lo, hi) => lo + (hi - lo) * next(),
     signed: () => next() * 2 - 1,
     int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),

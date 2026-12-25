@@ -54,7 +54,7 @@ Bark albedo averages 0.1–0.2 linear for most species (birch, arjuna, eucalyptu
 
 ```bash
 npm test             # about 25 s
-FOREST_TEST_ALL=1 npm test   # every species, not just a sample of 12
+FOREST_TEST_ALL=1 npm test   # every species, including those outside the default sample of 13
 npm run test:golden  # after an intended change to full-detail meshes
 ```
 
