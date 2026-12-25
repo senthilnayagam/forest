@@ -578,3 +578,36 @@ for (const [leafAge, lightNeed, names] of crownProfiles) {
     Object.assign(leaf, { fullSprayAge: leaf.leafAge, leafAge, lightNeed });
   }
 }
+
+// Open-grown profiles. Preserve a clear bole while keeping productive lateral
+// shoots below the sunlit top. Delay thinning only on fine, older twigs.
+function crown(name, growth, leaf) {
+  const p = SPECIES[name];
+  Object.assign(p, growth);
+  Object.assign(p.leaf, {fullSprayAge:p.leaf.fullSprayAge ?? p.leaf.leafAge}, leaf);
+}
+crown('eucalyptus', {apical:.59, branchAngle:51, crownShade:.042, shed:.105, clearBole:.29, budLife:5, branchLength:.86},
+  {leafAge:5, lightNeed:.09, size:.18});
+crown('kapok', {apical:.61, plagio:.14, branchAngle:52, crownShade:.09, shed:.17, branchLength:.87, noise:.22},
+  {leafAge:5, lightNeed:.12, size:.15});
+crown('semal', {whorlEvery:3, whorlCount:4, apical:.65, branchAngle:63, plagio:.12, branchLength:.87, noise:.19},
+  {leafAge:5, lightNeed:.1, size:.19, perBud:7, flowerAmount:.33});
+crown('maple', {branchAngle:53, crownShade:.048, shed:.12, lightSeek:.23, branchLength:.86},
+  {leafAge:7, density:1.22, size:.15});
+crown('ashoka', {droop:.48, branchLength:.54},
+  {leafAge:6, density:1.16, droop:.78});
+crown('tea', {},
+  {leafAge:7, size:.048, perBud:7});
+for (const name of ['jackfruit','jamun','rubber','bael','sandalwood','amaltas']) {
+  const p = SPECIES[name];
+  crown(name, {crownShade:p.crownShade*.7, shed:p.shed*.76},
+    {leafAge:Math.min(8,p.leaf.leafAge+2), lightNeed:.06, density:1.22});
+}
+crown('guava', {}, {leafAge:7, density:1.2});
+crown('casuarina', {}, {leafAge:7, density:1.3});
+crown('poplar', {}, {leafAge:6, lightNeed:.08, density:1.18});
+crown('banana', {palmHeight:2.85, palmRadius:.16}, {perBud:13, size:2.85, droop:.62});
+crown('fern', {}, {perBud:19, droop:.84});
+crown('palmyra', {}, {size:3.1, perBud:32});
+crown('coconut', {}, {size:5.1, perBud:30});
+crown('date', {}, {size:4.3});

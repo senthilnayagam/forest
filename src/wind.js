@@ -111,9 +111,11 @@ export function patchWind(material, { leaf = false, treeH = null } = {}) {
           `#include <lights_fragment_end>
   {
     vec3 Vd = normalize(-vViewPosition);
-    float back = pow(max(dot(Vd, -uSunDirView), 0.0), 4.0);
+    // Broad amber transmission at grazing angles, reduced on shaded leaves.
+    float back = pow(max(dot(Vd, -uSunDirView), 0.0), 3.0);
+    float tissue = smoothstep(0.015, 0.27, diffuseColor.g);
     float thru = max(dot(-normal, uSunDirView), 0.0) * 0.5;
-    reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * uTransl * (back * 1.4 + thru);
+    reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * uTransl * (back * 1.25 + thru) * mix(0.55, 1.24, tissue) * vec3(1.23, 1.0, 0.68);
   }`,
         );
     }

@@ -67,3 +67,27 @@ test('a grounded prop supports its fork while a hanging root follows the limb',(
   assert.ok(posed.pos[7]<1);
   assert.ok(posed.pos[13]<.5);
 });
+
+test('species material defaults respect manual overrides',()=>{
+  const mango = physicsOptions({},'mango');
+  assert.equal(mango.density,675);
+  assert.equal(mango.stiffness,11.53);
+  assert.ok(physicsOptions({},'kapok').density < mango.density);
+  assert.equal(physicsOptions({stiffness:9},'mango').stiffness,9);
+  assert.equal(physicsOptions({reinforcement:200}).reinforcement,100);
+});
+
+test('mature loaded branches thicken without modifying the original skeleton',()=>{
+  const sk = beam([[0,1,0],[2,1,0]],[-1,0]);
+  sk.birth = [0,0];
+  sk.seasons = 10;
+  const load = [0,1500];
+  const base = bendSkeleton(sk,load,{...config,reinforcement:0});
+  const grown = bendSkeleton(sk,load,{...config,reinforcement:100});
+  assert.ok(grown.radius[1] > base.radius[1]);
+  assert.ok(grown.radius[0] >= grown.radius[1]);
+  assert.ok(grown.physics.mass > base.physics.mass);
+  assert.deepEqual(sk.radius,[.05,.05]);
+  sk.birth[1] = sk.seasons;
+  assert.deepEqual(bendSkeleton(sk,load,config).radius,sk.radius);
+});

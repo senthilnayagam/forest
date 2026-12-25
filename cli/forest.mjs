@@ -43,6 +43,7 @@ Options
   --tex <px>           bark texture size (default 512; leaf atlas is 2×)
   --physics            bake gravity and bending into all tree LODs
   --gravity <m/s²>     --density <kg/m³>    --stiffness <GPa>
+  --reinforcement <0–100>  growth response to bending load (default 70)
   --leaf-mass <x>      --fruit-mass <x>     --rain <0–100>
   --no-leaves          bark only          --no-fruit   leave out fruit and flowers
   --out <dir>          output folder (default ./trees)
@@ -61,7 +62,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
 const opt = { stage: 'ripe', ageSet: false, age: 60, seed: 1234, count: 1, season: 'summer', lods: '0', format: 'glb', tex: 512, out: 'trees', leaves: true, fruit: true, json: false, quiet: false, all: false, tris: 0 };
 const names = [];
-const physics = physicsOptions();
+const physics = {};
 const physicsFlags = Object.fromEntries(Object.keys(physicsControls).map(id=>['--'+id.replace('Mass','-mass'),id]));
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -153,7 +154,7 @@ for (const name of list) {
     const P = shrub ? sp(name, shrub.label, structuredClone(shrub.over)) : speciesDefaults(name);
     if (shrub) P.leaf.blossom = P.leaf.flowers;
     const age = shrub && !opt.ageSet ? shrub.age : opt.age;
-    if (physics.enabled) P.physics = physics;
+    if (physics.enabled) P.physics = physicsOptions(physics,name);
     const rest = growTree(structuredClone(P), age, seed);
     const p = meshParams(P);
     const mopts = { seed, season: opt.season };

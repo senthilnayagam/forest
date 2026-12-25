@@ -215,7 +215,9 @@ Console helper: `__tree` (for example `__tree.setSpecies('willow')` or `__tree.s
 Enable **Tree physics** in Realism Lab or open the generator's **Tree physics** folder to try static bending. Adjust gravity, wood density, stiffness, leaf and fruit weight, and rain saturation. Save the preset to retain your settings. Static exports bake the pose at every detail level.
 
 ```sh
-npm run forest -- gen mango --physics --rain 75 --fruit-mass 1.5 --lods all --json --out trees
+npm run forest -- gen mango --physics --reinforcement 70 --rain 75 --fruit-mass 1.5 --lods all --json --out trees
 ```
+
+Density and stiffness follow the selected species. Growth reinforcement thickens mature, loaded woody branches. Set it to zero for bending alone.
 
 See [Tree physics](TREE_PHYSICS.md) for model assumptions and limitations. CLI physics options also enable the solver individually. Existing commands without physics options keep the original tree shape.

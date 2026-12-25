@@ -133,6 +133,14 @@ export function meshTree(sk, p, detail, opts = {}) {
       rad.push(nextR);
       light.push(sk.light[id]);
     }
+    // Spread changes of girth over the stem length, including long sections
+    // without forks where the pipe model otherwise makes a straight pole.
+    if (!p.form && first < (sk.rootStart ?? sk.count) && rFirst > .018) {
+      for (let k=0;k<rad.length;k++) {
+        const t = k/(rad.length-1);
+        rad[k] *= 1 + (c===0 ? .105 : .065)*(1-t)**2;
+      }
+    }
     if (pts.length < 2) continue;
     drawnK[c] = pts.length - 1;
     // decimate
@@ -228,6 +236,22 @@ export function meshTree(sk, p, detail, opts = {}) {
     const culm = p.form === 'bamboo' && sk.order[first] === 1;
     const ringed = (opts.cinematic || detail.quality > .9) && (culm || (isTrunk && p.form === 'palm' && !['banana','fern','papaya'].includes(p.name)));
     const sculpt = (opts.cinematic || detail.quality > .75) && !ringed && p.form !== 'palm' && p.form !== 'bamboo' && rFirst > 0.018;
+    // Sample the collar at the surface of the parent instead of letting
+    // short collars disappear between two widely spaced branch rings.
+    const collarSite = sculpt && !isTrunk && first < (sk.rootStart ?? sk.count);
+    const joinRadius = collarSite ? Math.max(rFirst,Math.min(3*rFirst,sk.radius[par])) : 0;
+    if (collarSite && detail.quality > .75) {
+      pts = pts.slice(); // Preserve the original spacing used for leaf attachment.
+      const a=pts[0], b=pts[1], length=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+      const endRadius=rad[1], endLight=light[1];
+      for (const fraction of [1.7,1,.5]) {
+        const t = fraction*joinRadius/length;
+        if (t>=.95) continue;
+        pts.splice(1,0,a.map((v,k)=>v+(b[k]-v)*t));
+        rad.splice(1,0,rad[0]+(endRadius-rad[0])*t);
+        light.splice(1,0,light[0]+(endLight-light[0])*t);
+      }
+    }
     if (ringed) {
       segs = Math.max(segs, culm ? 12 : 36);
       const np = [], nr = [], nl = [];
@@ -312,8 +336,8 @@ export function meshTree(sk, p, detail, opts = {}) {
         if (sculpt) {
           // Longitudinal fluting and a swollen collar where a limb joins
           // its parent. Keep the first ring buried inside the junction.
-          const x = along / Math.max(rFirst, 0.01);
-          const collar = isTrunk || anchored ? 0 : 0.18 * x * Math.exp(1 - x);
+          const x = along / (joinRadius || rFirst);
+          const collar = isTrunk || anchored ? 0 : (.21 - .09*(Nn[i].y*cs+B[i].y*sn)) * x*x * Math.exp(2-2*x);
           rr *= 1 + collar + 0.048 * Math.sin(3 * th + phase + along * 0.8)
             + 0.022 * Math.sin(5 * th - phase + along * 2.1);
         }
@@ -577,7 +601,9 @@ function buildLeaves(sk, p, detail, ctx) {
     const older = Math.max(0, age + 1 - (lf.fullSprayAge ?? lf.leafAge));
     if (older && (!sk.order[i] || sk.radius[i] > p.tipRadius * 4)) continue;
     const retention = older ? 1 / (1 + 0.35 * older) : 1;
-    const want = lf.perBud * lf.density * (0.35 + 0.65 * light) * (sk.hasBud[i] ? 1 : 0.55) * retention;
+    // Keep older sprays on lateral shoots and give exposed live tips a flush.
+    const tip = sk.hasBud[i] && sk.childCount[i]===0 ? 1.18 : 1;
+    const want = tip * lf.perBud * lf.density * (0.35 + 0.65 * light) * (sk.hasBud[i] ? 1 : 0.55) * retention;
     const n = Math.floor(want) + (rounding.next() < want % 1 ? 1 : 0);
     const par = sk.parent[i];
     const a = [sk.pos[par * 3], sk.pos[par * 3 + 1], sk.pos[par * 3 + 2]];
@@ -644,6 +670,9 @@ function buildLeaves(sk, p, detail, ctx) {
       if (cell !== 3 || !lf.blossom) {
         const vv = rng.signed() * var1;
         c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
+        const flush = age === 0 ? .12 : -.04*Math.min(2,age);
+        const warmth = flush + (light-.5)*.13 + .08*Math.sin(i*2.4);
+        c.setRGB(c.r*(1+warmth),c.g*(1+.42*flush),c.b*(1-.45*warmth));
         if (autumn) {
           const k = rng.next();
           const m = k < 0.3 ? [1.15, 0.55, 0.35] : k < 0.6 ? [1.1, 0.95, 0.55] : k < 0.8 ? [0.95, 0.7, 0.45] : [0.62, 0.9, 0.45];
@@ -735,15 +764,17 @@ function buildFronds(sk, p, detail, ctx, out) {
     const rng = makeRng(hashSeed('blade', ctx.seed, f));
     const a = f / (nF - 1);
     const az = rotation + f * 2.39996 + rng.signed() * 0.2;
-    const e0 = (start - a * spread + rng.signed() * 6) * radians;
-    const arch = lf.droop * (isFern ? 0.65 : isBanana ? 2.3 : 1.55) * (0.38 + a) * rng.range(0.84, 1.16);
+    const e0 = (start - a * spread + rng.signed() * (isFern ? 14 : 8)) * radians;
+    const sweep = rng.signed() * (isFern ? .52 : isBanana ? .23 : .31);
+    const ripple = rng.range(0,TAU);
+    const arch = lf.droop * (isFern ? 1.05 : isBanana ? 2.35 : 1.55) * (0.38 + a) * rng.range(0.84, 1.16);
     const twist = rng.signed() * (isBanana ? 0.85 : 0.42);
     const Lf = lf.size * (0.74 + 0.32 * Math.sin(Math.PI * a)) * rng.range(0.91, 1.09);
-    const W = Lf * width * (isBanana && !f ? 0.32 : 1);
+    const W = Lf * width * (isBanana && !f ? .23 : rng.range(.86,1.12));
     d.set(Math.cos(e0) * Math.cos(az), Math.sin(e0), Math.cos(e0) * Math.sin(az));
     P.copy(cp).addScaledVector(d, sk.radius[top] * 0.45);
     if (!isFern) P.y -= a * sk.radius[top];
-    const cell = f % 3;
+    const cell = isBanana ? Math.min(2,Math.floor(3*a)) : f % 3;
     const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;
     const c = new THREE.Color(1, 1, 1);
     const vv = rng.signed() * lf.colorVar;
@@ -758,10 +789,13 @@ function buildFronds(sk, p, detail, ctx, out) {
       if (k > 0) {
         const u = (k - 0.5) / S;
         const e = Math.max(-1.52, e0 - arch * Math.pow(u, isBanana ? 1.65 : 1.25));
-        d.set(Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az));
+        const heading = az+sweep*u*u;
+        d.set(Math.cos(e)*Math.cos(heading),Math.sin(e),Math.cos(e)*Math.sin(heading));
         P.addScaledVector(d, Lf / S);
       }
-      side.set(-Math.sin(az), 0, Math.cos(az)).applyAxisAngle(d, twist * t);
+      const heading = az+sweep*t*t;
+      side.set(-Math.sin(heading),0,Math.cos(heading)).applyAxisAngle(d,twist*t);
+      side.addScaledVector(d,-side.dot(d)).normalize();
       upv.crossVectors(side, d).normalize();
       // The atlas already tapers the tip and cuts the tears. Let the two
       // sides of older leaves hang down rather than forcing a uniform V.
@@ -770,11 +804,12 @@ function buildFronds(sk, p, detail, ctx, out) {
         isBanana ? 25 - 42 * a - 25 * t + 6 * Math.sin(15 * t + az) : 32 - 36 * a - 34 * t);
       const bend = 0.12 + Math.pow(t, 1.4) * (isFern ? 0.8 : 1.5);
       for (const sgn of [-1, 0, 1]) {
-        const ox = side.x * sgn * w * Math.cos(fold) + upv.x * Math.abs(sgn) * w * Math.sin(fold);
-        const oy = side.y * sgn * w * Math.cos(fold) + upv.y * Math.abs(sgn) * w * Math.sin(fold);
-        const oz = side.z * sgn * w * Math.cos(fold) + upv.z * Math.abs(sgn) * w * Math.sin(fold);
+        const edge = fold + (isBanana ? .25 : .085)*t*Math.sin(16*t+ripple+sgn*1.6);
+        const ox = side.x * sgn * w * Math.cos(edge) + upv.x * Math.abs(sgn) * w * Math.sin(edge);
+        const oy = side.y * sgn * w * Math.cos(edge) + upv.y * Math.abs(sgn) * w * Math.sin(edge);
+        const oz = side.z * sgn * w * Math.cos(edge) + upv.z * Math.abs(sgn) * w * Math.sin(edge);
         pos.push(P.x + ox, P.y + oy, P.z + oz);
-        const n = upv.clone().addScaledVector(side, -sgn * Math.tan(fold)).addScaledVector(UP, 0.22).normalize();
+        const n = upv.clone().addScaledVector(side, -sgn * Math.tan(edge)).addScaledVector(UP, 0.22).normalize();
         nrm.push(n.x, n.y, n.z);
         uv.push(u0 + (sgn + 1) * 0.25, v0 + t * 0.5);
         col.push(c.r, c.g, c.b);

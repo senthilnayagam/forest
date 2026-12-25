@@ -90,4 +90,14 @@ The generator, Realism Lab and tree CLI now share an opt-in static solver. The d
 
 The solver counts leaf sprays and fruit at full detail, assigns estimated masses at their supporting nodes and accumulates forces and moments from the tips inward. It uses a tapered wood volume and a representative circular section per segment. Rain increases foliage load. Each branch rotates about its posed parent, with rotations smoothly limited above 0.05 radians toward a maximum of 0.14 radians. Paths to grounded prop roots stay rigid. All mesh levels share a single pose.
 
-The default density of 650 kg/m³ and stiffness of 8 GPa are visual tuning values. The estimates do not represent measured species properties. Palm leaf weight acts at the crown. Individual fronds retain their existing procedural curvature. Material calibration, growth adaptation, dynamic wind response, flexible root reactions, branch failure and stress overlays remain future work.
+### Materials and growth
+
+All 68 presets supply a density in kg/m³ and stiffness in GPa. Manual values take priority. Unknown species use 650 kg/m³ and 8 GPa. Nine starting pairs use dried timber figures from The Wood Database. Generic species use a representative variety.
+
+[mango](https://www.wood-database.com/mango/), [teak](https://www.wood-database.com/teak/), [hard maple](https://www.wood-database.com/hard-maple/), [english oak](https://www.wood-database.com/english-oak/), [scots pine](https://www.wood-database.com/scots-pine/), [norway spruce](https://www.wood-database.com/norway-spruce/), [silver birch](https://www.wood-database.com/silver-birch/), [blue gum](https://www.wood-database.com/blue-gum/), [european beech](https://www.wood-database.com/european-beech/).
+
+The remaining presets use visual estimates. Living branches vary with moisture, age and grain. Treat the mass and deflection readouts as approximations.
+
+Growth reinforcement defaults to 70% when physics is enabled. The solver estimates a target radius using a 4 MPa bending stress reference and increases the response over six growth seasons. At full strength the local increase is capped at 35%, then propagated toward the base to keep parents at least as thick as their children. Mass and bending are recalculated once. Setting reinforcement to zero retains bending alone. This is a static response to current loads, including rain, with no persistent growth history.
+
+Palms, bamboo and other plants using the palm generator skip secondary thickening. Fronds follow procedural curves and their weight acts at the crown. Dynamic wind response, flexible root reactions, branch failure and stress overlays remain future work.

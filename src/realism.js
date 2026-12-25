@@ -236,8 +236,10 @@ function controls(data) {
   $('physics').checked = p.physics.enabled;
   $('physicsPanel').hidden = !p.physics.enabled;
   $('physicsSliders').replaceChildren();
-  for (const [id,[label,min,max,step]] of Object.entries(physicsControls))
+  for (const [id,[label,min,max,step]] of Object.entries(physicsControls)) {
+    if (id === 'reinforcement' && p.form) continue;
     slider('physicsSliders',p.physics,id,label,min,max,step,p.physics[id],queue);
+  }
   $('growth').replaceChildren();
   settings.age = ({areca:25,fern:8,papaya:5,bamboo:12,coffee:12,banana:5,tea:12})[key] ?? 45;
   slider('growth',settings,'age','Age in years',1,key==='banana'?10:100,1,data.age,queue);
@@ -285,9 +287,13 @@ function seed(n) {
 function select(name,data={}) {
   const changed = key !== name;
   key = name;
-  const previous = params?.physics;
+  const previous = {...params?.physics};
+  if (changed) {
+    delete previous.density;
+    delete previous.stiffness;
+  }
   params = speciesDefaults(key);
-  params.physics = physicsOptions(data.params ? data.params.physics : previous);
+  params.physics = physicsOptions(data.params ? data.params.physics : previous,key);
   $('picker').value = key;
   // Keep sprays further down the sunlit side branches of mature broadleaf trees.
   if (benchmarks.includes(key) && !params.form) {
@@ -450,8 +456,9 @@ function updateUrl() {
   const url = new URL(location.href);
   url.search = new URLSearchParams({species:key,seed:settings.seed});
   if (params.physics.enabled) url.searchParams.set('physics','1');
-  for (const [id,control] of Object.entries(physicsControls))
-    if (params.physics[id]!==control[4]) url.searchParams.set(id,params.physics[id]);
+  const defaults = physicsOptions({},key);
+  for (const id of Object.keys(physicsControls))
+    if (params.physics[id]!==defaults[id]) url.searchParams.set(id,params.physics[id]);
   if (settings.season!=='summer') url.searchParams.set('season',settings.season);
   for (const id of seasonalOptions) {
     if (id==='leafFall' && settings.leafFall===motionAllowed) continue;

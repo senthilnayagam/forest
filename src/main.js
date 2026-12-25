@@ -767,10 +767,12 @@ function rebuildGUI() {
   tr.close();
 
   const physics = gui.addFolder('Tree physics');
-  P.physics = physicsOptions(P.physics);
+  P.physics = physicsOptions(P.physics,P.name);
   physics.add(P.physics,'enabled').name('Weight and bending').onChange(remesh);
-  for (const [id,[label,min,max,step]] of Object.entries(physicsControls))
+  for (const [id,[label,min,max,step]] of Object.entries(physicsControls)) {
+    if (id === 'reinforcement' && P.form) continue;
     physics.add(P.physics,id,min,max,step).name(label).onChange(remesh);
+  }
   physics.close();
 
   const lf = gui.addFolder('Leaves');
