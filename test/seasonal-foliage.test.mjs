@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { addFlowers } from '../src/flowers.js';
 import { appearance, fallingLeaves, seasons } from '../src/seasonal-foliage.js';
 import { speciesDefaults, SPECIES_LIST } from '../src/species.js';
 import { growTree } from '../src/growth.js';
@@ -12,7 +13,9 @@ function sample(name) {
   const sk = growTree(structuredClone(base),30,seed);
   return settings => {
     const {p,meshSeason} = appearance(base,settings);
-    return meshTree(sk,p,detailFromQuality(1),{season:meshSeason,seed,foldLeaves:true});
+    const lod=meshTree(sk,p,detailFromQuality(1),{season:meshSeason,seed,foldLeaves:true});
+    addFlowers(lod,p,seed);
+    return lod;
   };
 }
 
@@ -56,5 +59,7 @@ test('fruit and blossom controls change the corresponding meshes independently',
   assert.equal(noFruit.fruitCount,0);
   assert.equal(normal.fruitCount,noFlowers.fruitCount);
   assert.deepEqual(normal.leaves.attributes.uv.array,noFruit.leaves.attributes.uv.array);
-  assert.notDeepEqual(normal.leaves.attributes.uv.array,noFlowers.leaves.attributes.uv.array);
+  assert.deepEqual(normal.leaves.attributes.uv.array,noFlowers.leaves.attributes.uv.array);
+  assert.ok(normal.flowers && noFruit.flowers);
+  assert.equal(noFlowers.flowers,undefined);
 });

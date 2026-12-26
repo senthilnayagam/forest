@@ -205,6 +205,7 @@ export class Environment {
   setGrass(on, count = 90000, radius = 42) {
     if (this.grass) {
       this.scene.remove(this.grass);
+      this.grass.dispose();
       this.grass.geometry.dispose();
       this.grass.material.dispose();
       this.grass = null;
@@ -248,6 +249,7 @@ export class Environment {
     for (let i = 0; i < count; i++) {
       const r = Math.pow(rng.next(), 0.62) * radius, a = rng.next() * Math.PI * 2;
       p.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      if (this.woodland && radius===16) p.y = this.woodland.elevation(p.x,p.z)-.01;
       e.set(rng.signed() * 0.25, rng.next() * Math.PI * 2, rng.signed() * 0.25);
       q.setFromEuler(e);
       const edge = 1 - Math.pow(r / radius, 3);

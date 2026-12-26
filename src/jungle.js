@@ -1,10 +1,14 @@
 // Jungle: a layered tropical forest built from several grown tree variants.
 // Every variant gets its own LODs, impostor and wind height, and is drawn
 // instanced — each instance picks its LOD by distance every frame.
+import { addFlowers, flowerMaterial } from './flowers.js';
+import { cinematicLeaves } from './cinematic-leaves.js';
+import { understory } from './woodland.js';
+import { surface, barkWeight } from './surfaces.js';
 import * as THREE from 'three';
 import { speciesDefaults } from './species.js';
 import { meshTree, detailFromQuality, qualityForTarget } from './mesher.js';
-import { barkTextures, leafAtlas } from './textures.js';
+import { fruitSkin, barkTextures, leafAtlas } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
 import { impostorMaterial, impostorGeometry } from './impostor.js';
 import { makeRng } from './rng.js';
@@ -23,7 +27,7 @@ export const JUNGLE_VARIANTS = [
   { key: 'ficus-a', label: 'Fig', sp: 'ficus', age: 70, seed: 5, layer: 'canopy' },
   { key: 'ficus-b', label: 'Fig', sp: 'ficus', age: 55, seed: 42, layer: 'canopy' },
   { key: 'raintree', label: 'Rain tree', sp: 'raintree', age: 70, seed: 8, layer: 'canopy' },
-  { key: 'flame', label: 'Flame tree', sp: 'cherry', age: 45, seed: 3, layer: 'canopy', blossom: '#e04a1c', over: { leaf: { color: '#3a6420' } } },
+  { key: 'flame', label: 'Flame tree', sp: 'cherry', age: 45, seed: 3, layer: 'canopy', blossom: '#e04a1c', over: { leaf: { color: '#3a6420', flowerAmount:.075 } } },
   { key: 'palm-a', label: 'Palm', sp: 'palm', age: 55, seed: 4, layer: 'palm' },
   { key: 'palm-b', label: 'Palm', sp: 'palm', age: 40, seed: 9, layer: 'palm' },
   { key: 'palm-c', label: 'Palm', sp: 'palm', age: 25, seed: 15, layer: 'palm' },
@@ -141,7 +145,7 @@ const LAYERS = {
   fern: { density: 1700, keep: 0.5, clear: 9 },
 };
 
-const LOD_TARGETS = [45000, 16000, 5000, 1500];
+const LOD_TARGETS = [60000, 18000, 5500, 1500];
 
 export class Jungle {
   constructor({ scene, renderer, baker, env, grow }) {
@@ -188,12 +192,14 @@ export class Jungle {
     const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.blossom);
     const mats = {
       bark: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.35, map: bark.map, normalMap: bark.normalMap }), { treeH }),
-      leaf: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.45, map: atlas.map }), { leaf: true, treeH }),
+      leaf: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: .69, envMapIntensity: .55, map: atlas.map, normalMap:atlas.normalMap }), { leaf: true, treeH }),
       barkDepth: windDepthMaterial(null, treeH),
       leafDepth: windDepthMaterial(atlas.map, treeH),
-      fruit: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), { treeH }),
+      flowers: flowerMaterial(treeH),
+      fruit: patchWind(new THREE.MeshStandardMaterial({ map:fruitSkin(p.name), vertexColors: true, roughness: 0.5 }), { treeH }),
     };
-    const opts = { seed: def.seed, season: 'summer' };
+    surface(mats.bark).value = barkWeight(p);
+    const opts = { seed: def.seed, foldLeaves:true, season: 'summer' };
     const lods = [];
     const isFern = def.layer === 'fern';
     const targets = isFern ? [1400, 400] : LOD_TARGETS;
@@ -203,11 +209,16 @@ export class Jungle {
     const variant = { def, p, sk, H, extent: sk.extent, lods, impostor: null, mats, isFern };
     try {
       for (const t of targets) {
-        const { q } = qualityForTarget(sk, p, t, opts);
-        lods.push({ ...meshTree(sk, p, detailFromQuality(q), opts), q });
+        const reserve = !lods.length && p.leaf.blossom ? 14000 : 0;
+        const { q } = qualityForTarget(sk, p, t-reserve, opts);
+        const lod = meshTree(sk, p, detailFromQuality(q), opts);
+        if (reserve) addFlowers(lod,p,def.seed,reserve);
+        lods.push({ ...lod, q });
         await breathe();
       }
-      if (!isFern) {
+      if (isFern) {
+        variant.blades = cinematicLeaves(lods[0],p,def.seed);
+      } else {
         const g = new THREE.Group();
         const l = lods[1];
         g.add(new THREE.Mesh(l.branches, mats.bark), new THREE.Mesh(l.leaves, mats.leaf));
@@ -233,7 +244,8 @@ export class Jungle {
   }
 
   disposeVariant(v) {
-    for (const l of v.lods) { l.branches.dispose(); l.leaves.dispose(); l.fruit?.dispose(); }
+    v.blades?.dispose();
+    for (const l of v.lods) { l.branches.dispose(); l.leaves.dispose(); l.fruit?.dispose(); l.flowers?.dispose(); }
     if (v.impostor) { v.impostor.albedo.dispose(); v.impostor.normal.dispose(); }
     for (const m of Object.values(v.mats)) m.dispose();
   }
@@ -245,6 +257,13 @@ export class Jungle {
   }
 
   clearInstances() {
+    if (this.brush) {
+      this.group.remove(this.brush);
+      this.brush.geometry.dispose();
+      this.brush.material.dispose();
+      this.brush.dispose();
+      this.brush = null;
+    }
     for (const s of this.sets) for (const m of s.meshes) { this.group.remove(m); m.dispose?.(); if (m.userData.ownGeo) { m.geometry.dispose(); m.material.dispose(); } }
     this.sets = [];
   }
@@ -254,7 +273,12 @@ export class Jungle {
     this.clearInstances();
     this.radius = radius;
     this.walk = new THREE.Vector3(radius * 0.28, 0, -radius * 0.28);
+    const {elevation} = this.env.woodland;
+    this.walk.y = elevation(this.walk.x,this.walk.z);
+    this.brush = understory(elevation,this.walk,this.type==='arid');
+    this.group.add(this.brush);
     const rng = makeRng(seed);
+    const variation = makeRng(seed+739);
     const trunks = []; // [x, z, keepRadius]
     const byLayer = {};
     for (const v of this.variants) (byLayer[v.def.layer] ||= []).push(v);
@@ -286,12 +310,15 @@ export class Jungle {
         if (layer === 'fern' && near(x, z, 0.6)) continue;
         const v = vs[Math.floor(rng.next() * vs.length)];
         const s = layer === 'fern' ? 0.7 + rng.next() * 0.6 : 0.85 + rng.next() * 0.3;
+        const y = elevation(x,z) - (layer==='fern' ? .014 : .055*s);
         const m = new THREE.Matrix4().compose(
-          new THREE.Vector3(x, 0, z),
+          new THREE.Vector3(x, y, z),
           new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng.next() * Math.PI * 2),
           new THREE.Vector3(s, s, s),
         );
-        transforms.get(v).push({ m, p: new THREE.Vector3(x, 0, z), s });
+        const warm = variation.signed();
+        const tint = new THREE.Color(1+.19*warm,1+.05*warm,1-.14*warm).multiplyScalar(variation.range(.82,1.16));
+        transforms.get(v).push({ m, p: new THREE.Vector3(x, y, z), s, tint });
         if (layer !== 'fern') {
           const t = [x, z, L.keep * s];
           const key = `${Math.floor(x / cellSize)},${Math.floor(z / cellSize)}`;
@@ -326,10 +353,22 @@ export class Jungle {
         if (lod.fruit?.attributes.position) {
           f = new THREE.InstancedMesh(lod.fruit, v.mats.fruit, N);
           f.castShadow = k <= 1; f.frustumCulled = false; f.count = 0;
+          f.customDepthMaterial = v.mats.barkDepth;
+          f.receiveShadow = true;
           lod.fruit.setAttribute('aFade', fade);
           meshes.push(f);
         }
-        return { b, l, f, fade, tris: lod.tris };
+        let flowers = null;
+        if (lod.flowers) {
+          flowers = new THREE.InstancedMesh(lod.flowers,v.mats.flowers,N);
+          flowers.customDepthMaterial = v.mats.barkDepth;
+          flowers.castShadow = flowers.receiveShadow = true;
+          flowers.frustumCulled = false;
+          flowers.count = 0;
+          meshes.push(flowers);
+          lod.flowers.setAttribute("aFade",fade);
+        }
+        return { b, l, f, flowers, fade, tris: lod.tris };
       });
       let imp = null;
       if (v.impostor) {
@@ -343,7 +382,37 @@ export class Jungle {
         meshes.push(imp);
       }
       for (const m of meshes) this.group.add(m);
-      this.sets.push({ v, T, levels, imp, meshes });
+      let blades = null;
+      if (v.blades) {
+        blades = new THREE.InstancedMesh(v.blades.geometry,v.blades.material,N);
+        blades.frustumCulled = false;
+        blades.receiveShadow = true;
+        blades.count = 0;
+        blades.geometry.setAttribute('aFade',new THREE.InstancedBufferAttribute(new Float32Array(N),1));
+        meshes.push(blades);
+        this.group.add(blades);
+      }
+      // Continue the skyline beyond the scatter with multi-angle bakes of
+      // this biome's trees. The low ridge hides the bases from below.
+      if (imp && ['canopy','emergent'].includes(v.def.layer)) {
+        const count = this.type==='arid' ? 55 : 180;
+        const ridge = new THREE.InstancedMesh(impostorGeometry(v.impostor),impostorMaterial(v.impostor,this.env.shared),count);
+        ridge.geometry.setAttribute('aFade',new THREE.InstancedBufferAttribute(new Float32Array(count),1));
+        ridge.userData.ownGeo = true;
+        const pivot = new THREE.Object3D();
+        for (let i=0;i<count;i++) {
+          const angle = variation.next()*2*Math.PI;
+          const r = radius+12+variation.next()*120;
+          pivot.position.set(r*Math.cos(angle),0,r*Math.sin(angle));
+          pivot.rotation.y = variation.next()*2*Math.PI;
+          pivot.scale.setScalar(variation.range(.75,1.3));
+          pivot.updateMatrix();
+          ridge.setMatrixAt(i,pivot.matrix);
+        }
+        meshes.push(ridge);
+        this.group.add(ridge);
+      }
+      this.sets.push({ v, T, levels, imp, meshes, blades });
     }
     this.stats.instances = this.sets.reduce((a, s) => a + s.T.length, 0);
   }
@@ -354,13 +423,18 @@ export class Jungle {
     const now = performance.now() / 1000;
     let tris = 0, drawn = 0;
     const perLayer = {};
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const sphere = new THREE.Sphere();
     // LOD changes dissolve over FADE seconds: while a tree is changing level
     // it is drawn at both levels with complementary dither masks (only the
     // few trees mid-switch pay for the double draw). HYST keeps a tree that
     // sits right on a threshold from flickering between levels.
     const FADE = 0.45, HYST = 0.05;
     for (const set of this.sets) {
-      const { v, T, levels, imp } = set;
+      const { v, T, levels, imp, blades } = set;
+      if (blades) blades.count = 0;
       const H = Math.max(v.H, 2);
       const th = v.isFern ? [16 * distScale, 38 * distScale] : [1.6, 3.5, 7, 13].map((x) => Math.max(x * H, x * 6) * distScale);
       const maxD = v.isFern ? 70 * distScale : Infinity;
@@ -373,14 +447,15 @@ export class Jungle {
       }
       const { lvl, prev, t0 } = set;
       const counts = new Array(nL + 1).fill(0);
-      const put = (k, m, a) => {
+      const put = (k, {m,tint}, a) => {
         if (k < 0) return;
         if (k >= nL) {
           const c = counts[nL]++; imp.setMatrixAt(c, m); imp.userData.fade.array[c] = a; return;
         }
         const L = levels[k], c = counts[k]++;
-        L.b.setMatrixAt(c, m); L.l.setMatrixAt(c, m); L.f?.setMatrixAt(c, m);
+        L.b.setMatrixAt(c, m); L.l.setMatrixAt(c, m); L.f?.setMatrixAt(c, m); L.flowers?.setMatrixAt(c, m);
         L.fade.array[c] = a;
+        L.l.setColorAt(c,tint);
       };
       const levelAt = (d) => {
         if (d > maxD) return -1;
@@ -391,6 +466,18 @@ export class Jungle {
       for (let i = 0; i < T.length; i++) {
         const t = T[i];
         const d = t.p.distanceTo(cam) / t.s;
+        // Preserve offscreen shadow casters at the two nearest levels.
+        if (d > th[1]*1.06 && now-t0[i] >= FADE) {
+          sphere.center.copy(t.p);
+          sphere.center.y += v.H*t.s*.5;
+          sphere.radius = (Math.hypot(v.H*.6,v.extent)+2)*t.s;
+          if (!frustum.intersectsSphere(sphere)) continue;
+        }
+        if (blades && d<6*distScale) {
+          const j = blades.count++;
+          blades.setMatrixAt(j,t.m);
+          blades.geometry.attributes.aFade.array[j] = Math.max(.001,1-THREE.MathUtils.smoothstep(d,3*distScale,6*distScale));
+        }
         const cur = lvl[i];
         let k = levelAt(d);
         if (cur >= -1 && k !== cur) {
@@ -404,17 +491,24 @@ export class Jungle {
         const age = now - t0[i];
         if (age < FADE && prev[i] !== lvl[i]) {
           const a = Math.min(0.999, Math.max(0.001, age / FADE));
-          put(prev[i], t.m, 1 - a); // outgoing level keeps its (1 - a) share
-          put(lvl[i], t.m, -a);     // incoming level fills in the rest
+          put(prev[i], t, 1 - a); // outgoing level keeps its (1 - a) share
+          put(lvl[i], t, -a);     // incoming level fills in the rest
         } else {
-          put(lvl[i], t.m, 0);
+          put(lvl[i], t, 0);
         }
       }
+      if (blades && blades.count) {
+        blades.instanceMatrix.needsUpdate = true;
+        blades.geometry.attributes.aFade.needsUpdate = true;
+        tris += blades.count*blades.geometry.index.count/3;
+      }
       levels.forEach((L, k) => {
+        if (L.l.instanceColor) L.l.instanceColor.needsUpdate = true;
         L.b.count = L.l.count = counts[k];
         L.b.instanceMatrix.needsUpdate = L.l.instanceMatrix.needsUpdate = true;
         L.fade.needsUpdate = true;
         if (L.f) { L.f.count = counts[k]; L.f.instanceMatrix.needsUpdate = true; }
+        if (L.flowers) { L.flowers.count = counts[k]; L.flowers.instanceMatrix.needsUpdate = true; }
         tris += counts[k] * L.tris;
         drawn += counts[k];
       });

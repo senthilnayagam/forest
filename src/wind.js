@@ -46,10 +46,17 @@ vec3 windOffset(vec3 p, vec4 w, vec3 origin, mat3 rot) {
   vec3 dir = normalize(transpose(rot) * vec3(uWindDir.x, 0.0, uWindDir.y));
   // whole tree leans with the gust and rocks at a slow, height-dependent rate
   float rock = sin(uTime * fq * 6.0 / (2.0 + sqrt(uTreeH)) + ph);
+  // Negative flutter marks packed fruit and the fruit end of its stalk.
+  // Apply the same invertible shear to all bodies of this tree. Relative
+  // branch phases would otherwise push nearby fruit through one another.
   vec3 off = dir * (h * h) * s * uTreeH * 0.018 * (1.0 + 0.35 * rock);
   float sway = 0.55 * sin(uTime * 1.7 * fq + w.y + ph) + 0.45 * sin(uTime * 2.9 * fq + w.y * 1.3 + ph);
   off += (dir * (0.55 + 0.45 * sway) + vec3(0.0, sway * 0.22, 0.0)) * w.x * s * 0.45;
   vec3 fl = vec3(sin(uTime * 9.0 * fq + w.w), cos(uTime * 7.3 * fq + w.w * 1.3), sin(uTime * 8.1 * fq + w.w * 1.7));
+  if (w.z < 0.0) {
+    vec3 packedOffset = dir * p.y * uWind * gustAt(origin.xz) * .018 * (1.0 + .35 * rock);
+    return mix(off, packedOffset, -w.z);
+  }
   off += fl * w.z * s * 0.05;
   return off;
 }

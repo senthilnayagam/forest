@@ -1,3 +1,4 @@
+import { flowerColor, springFlowers } from './flowers.js';
 import * as T from 'three';
 import { hashSeed, makeRng } from './rng.js';
 import { foliage } from './forest-floor.js';
@@ -5,7 +6,7 @@ import { foliage } from './forest-floor.js';
 export const seasons = ['spring','summer','autumn','winter'];
 // Artistic seasonal groups. Tropical dry-season timing varies by region.
 const deciduous = new Set('oak birch poplar willow maple beech cherry kapok teak palash semal shisham amaltas jacaranda badam gulmohar arjuna bael amla mahua sal rubber'.split(' '));
-const springFlowers = { neem:'#fff9da', mango:'#f3da99', guava:'#fffef0', coffee:'#ffffff', litchi:'#eedfb4', jamun:'#fff4c4', tamarind:'#f7dc91' };
+
 const neemFruit = {color:'#a4af39',color2:'#deba45',size:.016,shape:'ovoid',chance:.055,cluster:4,hang:.07};
 
 export function appearance(base, settings) {
@@ -17,9 +18,7 @@ export function appearance(base, settings) {
   const bare = sheds && season==='winter';
   const fall = broad && season==='autumn';
   const bloom = leaf.flowers || leaf.blossom || springFlowers[p.name];
-  const natural = season==='spring' || (season==='summer' && !!leaf.flowers);
-  leaf.blossom = !bare && (flowers ?? natural) ? bloom || null : null;
-  if (springFlowers[p.name]) leaf.flowerAmount = .12;
+  leaf.blossom = bare ? null : flowerColor(base,season,flowers);
   if (p.name==='neem' && settings.fruit===true) p.fruit = neemFruit;
   p.showFruit = !!p.fruit && fruit && !bare;
   if (broad && season==='spring') {

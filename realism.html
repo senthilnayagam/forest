@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23467436' d='M16 1 5 17h5L2 26h12v5h4v-5h12l-8-9h5Z'/%3E%3C/svg%3E">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forest · Realism lab</title>
 <link rel="stylesheet" href="./src/realism.css">
@@ -35,7 +36,7 @@
    <section class="pane" id="stage">
     <canvas id="model" aria-label="Live 3D tree. Drag to orbit, scroll to zoom."></canvas>
     <span class="tag live">Live model</span><span id="busy" hidden>Growing…</span>
-    <div class="tools" id="views"><button data-view="Front" aria-pressed="true">Front</button><button data-view="Side">Side</button><button data-view="Crown">Crown</button><button data-view="Trunk">Trunk</button><button id="orbit" aria-label="Toggle automatic rotation" aria-pressed="false">↻</button></div>
+    <div class="tools" id="views"><button data-view="Front" aria-pressed="true">Front</button><button data-view="Side">Side</button><button data-view="Crown">Crown</button><button data-view="Trunk">Trunk</button><button id="flowerView" data-view="Flowers" hidden>Flowers</button><button id="fruitView" data-view="Fruit" hidden>Fruit</button><button id="orbit" aria-label="Toggle automatic rotation" aria-pressed="false">↻</button></div>
    </section>
   </div>
   <div class="info"><div id="credit"></div><div id="stats"></div></div>

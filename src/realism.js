@@ -1,3 +1,4 @@
+import { defaults, effectLabels } from './finish.js';
 import { physicsControls, physicsOptions } from './tree-physics.js';
 import { speciesDefaults, SPECIES_LIST } from './species.js';
 import { appearance, seasons } from './seasonal-foliage.js';
@@ -23,7 +24,17 @@ const species = Object.fromEntries(names.map(name => {
 }));
 const studio = portrait($('model'));
 const query = new URLSearchParams(location.search);
-const settings = {cinema:true, wind:false, floor:true, exposure:1, wetness:0, relief:1, light:'Daylight'};
+const effects = Object.keys(effectLabels);
+for (const id of effects) {
+  const label = document.createElement('label');
+  label.className = 'check';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = id;
+  label.append(input,' '+effectLabels[id]);
+  $('wind').parentElement.parentElement.append(label);
+}
+const settings = {...defaults(matchMedia('(pointer: coarse)').matches),cinema:true, wind:false, floor:true, exposure:1, wetness:0, relief:1, light:'Daylight'};
 const motionAllowed = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seasonalOptions = ['fruit','flowers','leafFall'];
 settings.season = 'summer';
@@ -161,6 +172,10 @@ function build() {
   clearTimeout(timer);
   try {
     result = studio.build(params,settings);
+    $('flowerView').hidden = !result.canFrameFlowers;
+    if (view==='Flowers' && !result.canFrameFlowers) document.querySelector('[data-view="Front"]').click();
+    $('fruitView').hidden = !result.canFrameFruit;
+    if (view==='Fruit' && !result.canFrameFruit) document.querySelector('[data-view="Front"]').click();
     const load = result.physics;
     $('loadStats').textContent = load
       ? 'Estimated mass '+Math.round(load.mass).toLocaleString()+' kg · maximum drop '+load.maxDrop.toFixed(2)+' m'
@@ -275,7 +290,7 @@ function controls(data) {
   }
   if (Array.from($('light').options).some(o=>o.value===lab.light)) settings.light = lab.light;
   $('light').value = settings.light;
-  for (const id of ['cinema','wind','floor']) {
+  for (const id of ['cinema','wind','floor',...effects]) {
     if (typeof lab[id]==='boolean') settings[id] = lab[id];
     $(id).checked = settings[id];
   }
@@ -360,7 +375,7 @@ $('next').onclick = () => select(names[(names.indexOf(key)+1)%names.length]);
 $('reset').onclick = () => select(key,{season:'summer',lab:{},params:{}});
 $('random').onclick = () => { seed(Math.floor(Math.random()*1e6)); queue(); };
 $('seed').onchange = e => { seed(e.target.valueAsNumber); queue(); };
-for (const id of ['light','cinema','floor','wind']) $(id).onchange = e => {
+for (const id of ['light','cinema','floor','wind',...effects]) $(id).onchange = e => {
   settings[id] = id==='light' ? e.target.value : e.target.checked;
   if (id==='cinema') queue(); else studio.look(settings);
 };

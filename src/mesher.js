@@ -1,4 +1,6 @@
 // Turns a grown skeleton into branch + leaf geometry at a given detail.
+import { fruitSpacing, fruitStalks } from './fruit-spacing.js';
+import { hangingFruit, hasHangingFruit } from './hanging-fruit.js';
 import * as THREE from 'three';
 import { makeRng, hashSeed } from './rng.js';
 
@@ -101,6 +103,7 @@ export function meshTree(sk, p, detail, opts = {}) {
   // (thin chains are dropped and others cut short); leaves and fruit on
   // undrawn wood are re-anchored onto drawn wood below
   const leafPaths = !countOnly && detail.pathSkip === 1 && p.showLeaves ? [] : null;
+  const fruitPaths = !countOnly && p.showFruit && hasHangingFruit(p.name) ? [] : null;
   const drawnK = new Int32Array(chains.length);
 
   for (let c = 0; c < chains.length; c++) {
@@ -193,7 +196,7 @@ export function meshTree(sk, p, detail, opts = {}) {
     }
     // Save the actual twig path after fork inset, relaxation and subdivision.
     // Subsequent decorative rings interpolate on these same segments.
-    if (leafPaths && first < (sk.rootStart ?? sk.count)) {
+    if ((leafPaths || fruitPaths) && first < (sk.rootStart ?? sk.count)) {
       const bends = new Float32Array(pts.length);
       let distance = 0;
       for (let k = 0; k < pts.length; k++) {
@@ -201,7 +204,8 @@ export function meshTree(sk, p, detail, opts = {}) {
         if (k) distance += Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
         bends[k] = bendAt(c, distance);
       }
-      leafPaths[c] = { pts, bends, steps: (pts.length - 1) / drawnK[c] };
+      if (leafPaths) leafPaths[c] = { pts, bends, steps: (pts.length - 1) / drawnK[c] };
+      if (fruitPaths) fruitPaths[c] = { pts, bends };
     }
     // trunk gets extra rings near the ground for the root flare
     const isTrunk = c === 0;
@@ -474,12 +478,16 @@ export function meshTree(sk, p, detail, opts = {}) {
     }
   }
 
-  const branchTris = tris;
+  let branchTris = tris;
   const anchorOf = countOnly ? null : makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs, stubOf);
-  const lctx = { folded: opts.foldLeaves && detail.quality > .75, leafPaths, chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer', anchorOf };
+  const lctx = { fruitPaths, folded: opts.foldLeaves && detail.quality > .75, leafPaths, chains, chainOf, posAlong, chainLen, bendAt, chainPhase, rng, countOnly, seed: opts.seed || 0, season: opts.season || 'summer', anchorOf };
   const L = buildLeaves(sk, p, detail, lctx);
   tris += L.tris;
+  if (!countOnly && p.showFruit && p.fruit && !hasHangingFruit(p.name))
+    lctx.stalk = fruitStalks({pos,nrm,col,uv,wind,idx});
   const F = buildFruit(sk, p, detail, lctx);
+  branchTris += F.stalkTris || 0;
+  tris += F.stalkTris || 0;
   tris += F.tris;
   if (countOnly) return { tris, branchTris, leafTris: L.tris };
 
@@ -491,7 +499,7 @@ export function meshTree(sk, p, detail, opts = {}) {
   g.setAttribute('wind', new THREE.Float32BufferAttribute(wind, 4));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   g.computeBoundingSphere();
-  return { branches: g, leaves: L.geometry, fruit: F.geometry, tris, branchTris, leafTris: L.tris, leafCount: L.count, fruitCount: F.count };
+  return { branches: g, leaves: L.geometry, fruit: F.geometry, tris, branchTris, leafTris: L.tris, leafCount: L.count, fruitCount: F.count, fruitTargets: F.targets };
 }
 
 // ── leaf cards ────────────────────────────────────────────────
@@ -521,7 +529,7 @@ function makeAnchors(sk, chains, chainOf, posAlong, drawnK, stubs = [], stubOf =
       const t = Math.max(0, Math.min(1, ((ox - st.a[0]) * dx + (oy - st.a[1]) * dy + (oz - st.a[2]) * dz) / (st.len * st.len)));
       const x = st.a[0] + dx * t, y = st.a[1] + dy * t, z = st.a[2] + dz * t;
       const dl = Math.hypot(ox - x, oy - y, oz - z);
-      const res = { x, y, z, r: st.r * (1 - 0.75 * t), ch: c, along: st.along0 + t * (chains[c].ids.length - st.along0), dir: dl > 1e-6 ? [(ox - x) / dl, (oy - y) / dl, (oz - z) / dl] : [0, 1, 0], moved: dl };
+      const res = { x, y, z, stub:true, r: st.r * (1 - 0.75 * t), ch: c, along: st.along0 + t * (chains[c].ids.length - st.along0), dir: dl > 1e-6 ? [(ox - x) / dl, (oy - y) / dl, (oz - z) / dl] : [0, 1, 0], moved: dl };
       cache.set(i, res);
       return res;
     }
@@ -660,24 +668,21 @@ function buildLeaves(sk, p, detail, ctx) {
       // atlas cell
       let cell;
       const rr = rng.next();
-      if (lf.blossom && rr < (lf.flowerAmount ?? 0.35)) cell = 3;
-      else if (lf.type === 'broad' && rr > 0.86 && !lf.blossom) cell = 3;
+      if (lf.type === 'broad' && rr > 0.86) cell = 3;
       else cell = Math.floor(rng.next() * 3);
       const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0; // canvas row 0 is top → flipY
       // colour variation (hue/brightness), AO from light, autumn
       const ao = 0.28 + 0.72 * Math.pow(light, 0.8);
       c.copy(base);
-      if (cell !== 3 || !lf.blossom) {
-        const vv = rng.signed() * var1;
-        c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
-        const flush = age === 0 ? .12 : -.04*Math.min(2,age);
-        const warmth = flush + (light-.5)*.13 + .08*Math.sin(i*2.4);
-        c.setRGB(c.r*(1+warmth),c.g*(1+.42*flush),c.b*(1-.45*warmth));
-        if (autumn) {
-          const k = rng.next();
-          const m = k < 0.3 ? [1.15, 0.55, 0.35] : k < 0.6 ? [1.1, 0.95, 0.55] : k < 0.8 ? [0.95, 0.7, 0.45] : [0.62, 0.9, 0.45];
-          c.setRGB(c.r * m[0], c.g * m[1], c.b * m[2]);
-        }
+      const vv = rng.signed() * var1;
+      c.setRGB(1 + vv * 0.25, 1 + vv * 0.1, 1 - vv * 0.2);
+      const flush = age === 0 ? .12 : -.04*Math.min(2,age);
+      const warmth = flush + (light-.5)*.13 + .08*Math.sin(i*2.4);
+      c.setRGB(c.r*(1+warmth),c.g*(1+.42*flush),c.b*(1-.45*warmth));
+      if (autumn) {
+        const k = rng.next();
+        const m = k < 0.3 ? [1.15, 0.55, 0.35] : k < 0.6 ? [1.1, 0.95, 0.55] : k < 0.8 ? [0.95, 0.7, 0.45] : [0.62, 0.9, 0.45];
+        c.setRGB(c.r * m[0], c.g * m[1], c.b * m[2]);
       }
       c.multiplyScalar(ao);
       // normal: bend toward crown-outward for soft canopy shading
@@ -950,9 +955,16 @@ function template(kind, hi) {
   } else {
     g = new THREE.SphereGeometry(0.5, hi ? 9 : 5, hi ? 7 : 4);
     g.translate(0, -0.5, 0);
+    if (kind==='banana') {
+      const a=g.attributes.position;
+      for (let i=0;i<a.count;i++) {
+        const t=-a.getY(i);
+        a.setX(i,a.getX(i)+.68*(t*t-t));
+      }
+    }
   }
+  if (kind !== 'round') g.computeVertexNormals();
   g = g.toNonIndexed();
-  g.computeVertexNormals();
   TEMPLATES[key] = g;
   return g;
 }
@@ -960,11 +972,9 @@ function buildFruit(sk, p, detail, ctx) {
   const fr = p.fruit;
   const out = { tris: 0, count: 0, geometry: null };
   const none = () => { if (!ctx.countOnly) out.geometry = new THREE.BufferGeometry(); return out; };
-  if (!fr || !p.showFruit || detail.quality < 0.2 || ctx.season === 'winter') return none();
+  const hanging = hasHangingFruit(p.name);
+  if (!fr || !p.showFruit || (!hanging && detail.quality < 0.2) || ctx.season === 'winter') return none();
   const rng = makeRng(hashSeed('fruit', ctx.seed));
-  const hi = detail.quality > 0.6;
-  const tpl = template(fr.shape === 'pod' ? 'pod' : 'round', hi);
-  const tp = tpl.attributes.position, tn = tpl.attributes.normal;
   const sites = [];
   if (fr.layout === 'bunch') {
     // banana: one hanging bunch of upturned fingers in "hands", plus the purple bud
@@ -974,11 +984,13 @@ function buildFruit(sk, p, detail, ctx) {
     const hands = fr.hands || 6;
     for (let h = 0; h < hands; h++)
       for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2 + h * 0.3;
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - 0.5 * Math.sin(a), a, 0.5 * Math.cos(a)));
-        sites.push([bx + Math.cos(a) * 0.09, by - h * 0.13, bz + Math.sin(a) * 0.09, top, q]);
+        // Stagger successive hands by half a finger. Rotate the local
+        // downward axis out from the rachis, then curl the tip upward.
+        const a = (k + h*.5) * TAU/9;
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-a,2.26,'YXZ'));
+        sites.push([bx + Math.cos(a) * .073, by - h * .145, bz + Math.sin(a) * .073, top, q]);
       }
-    sites.push([bx, by - hands * 0.13 - 0.35, bz, top, new THREE.Quaternion(), fr.budColor || '#5a1e3a', 2.6]);
+    sites.push([bx, by - hands * .145 - .13, bz, top, new THREE.Quaternion(), fr.budColor || '#5a1e3a', 2.6]);
   } else if (fr.layout === 'trunk') {
     // jackfruit: cauliflory — big fruit straight on the trunk and main limbs
     for (let i = 1; i < sk.count; i++) {
@@ -1010,16 +1022,25 @@ function buildFruit(sk, p, detail, ctx) {
     }
   }
   if (ctx.fruit) for (const site of sites) ctx.fruit[site[3]]++;
+  if (hanging) return hangingFruit(sk,p,detail.quality,ctx,sites);
+  const bunch = fr.layout==='bunch';
+  const tpl = template(bunch ? 'banana' : fr.shape === 'pod' ? 'pod' : 'round', detail.quality > .6);
+  const tp = tpl.attributes.position, tn = tpl.attributes.normal;
   out.count = sites.length;
   out.tris = sites.length * (tp.count / 3);
+  out.stalkTris = 8*(sites.length+(bunch ? 1 : 0));
   if (ctx.countOnly) return out;
   const pos = [], nrm = [], col = [], wind = [], uv = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3();
   const nm = new THREE.Matrix3();
+  out.targets=[];
+  const place=fruitSpacing(fr.size);
+  const anchor=new THREE.Vector3(), attachment=new THREE.Vector3();
+  const axis=bunch ? sites[sites.length-1] : null;
   const c1 = new THREE.Color(fr.color), c2 = new THREE.Color(fr.color2 || fr.color), c = new THREE.Color();
   for (const [x, y, z, node, quat, colOver, sizeMul, anc] of sites) {
     const s = fr.size * (0.8 + rng.next() * 0.4) * (sizeMul || 1);
-    if (quat) { if (colOver) sc.set(s * 0.8, s * 1.3, s * 0.8); else sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.copy(quat); }
+    if (quat) { if (colOver) sc.set(s * 0.8, s * 1.3, s * 0.8); else sc.set(s * .87, s * (fr.length || 6), s * .84); q.copy(quat); }
     else if (fr.shape === 'pod') { sc.set(s * 0.45, s * (fr.length || 6), s * 0.45); q.setFromAxisAngle(new THREE.Vector3(rng.signed(), 0, rng.signed()).normalize(), rng.signed() * 0.25); }
     else if (fr.shape === 'ovoid') { sc.set(s * 0.8, s * 1.25, s * 0.85); q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), rng.signed() * 0.5); }
     else { sc.set(s, s, s); q.identity(); }
@@ -1030,11 +1051,34 @@ function buildFruit(sk, p, detail, ctx) {
     const ch = anc ? anc.ch : ctx.chainOf ? ctx.chainOf[node] : 0;
     const bend = ctx.bendAt && ch >= 0 ? ctx.bendAt(ch, anc ? (ctx.chainLen[ch] * anc.along) / ctx.chains[ch].ids.length : ctx.chainLen[ch]) + 0.15 : 0.2;
     const ph = ctx.chainPhase ? ctx.chainPhase[ch] || 0 : 0;
+    const first=pos.length/3;
     for (let i = 0; i < tp.count; i++) {
       v.fromBufferAttribute(tp, i).applyMatrix4(m);
       n.fromBufferAttribute(tn, i).applyMatrix3(nm).normalize();
       pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); uv.push(0, 0);
-      wind.push(bend, ph, 0.1, 0);
+      wind.push(bend, ph, -1, 0);
+    }
+    anchor.fromArray(sk.pos,3*node);
+    if (anc) anchor.set(anc.x,anc.y,anc.z);
+    attachment.set(0,-.06,0).applyMatrix4(m);
+    let radius=Math.max(.00065,Math.min(.012,s*.052));
+    if (bunch) {
+      if (colOver) {
+        const joint=new THREE.Vector3(axis[0],sites[0][1],axis[2]);
+        ctx.stalk(anchor,joint,.021,bend-.15,ph);
+        anchor.copy(joint);
+        radius=.017;
+      } else anchor.set(axis[0],y,axis[2]);
+    } else {
+      const shift=place(pos,first,anchor);
+      attachment.add(shift);
+      const center=new THREE.Vector3(0,-.5,0).applyMatrix4(m).add(shift);
+      out.targets.push({center,length:sc.y,palm:p.form==='palm' ? anchor.clone() : null});
+    }
+    ctx.stalk(anchor,attachment,radius,bend-.15,ph,bunch);
+    if (colOver) {
+      const center=new THREE.Vector3(axis[0],(sites[0][1]+axis[1])*.5,axis[2]);
+      out.targets.push({center,length:sites[0][1]-axis[1],palm:new THREE.Vector3().fromArray(sk.pos,3*node)});
     }
   }
   const g = new THREE.BufferGeometry();

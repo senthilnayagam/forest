@@ -1,3 +1,9 @@
+import { addFlowers, flowerMaterial, flowerColor, flowerView, hasFlowerModel } from './flowers.js';
+import { defaults, effectLabels, finish } from './finish.js';
+import { surface, scanned, barkWeight } from './surfaces.js';
+import { woodlandTerrain } from './woodland.js';
+import { createForestFloor } from './forest-floor.js';
+import { fruitView } from './hanging-fruit.js';
 import { poseTree, physicsControls, physicsOptions } from './tree-physics.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -7,7 +13,7 @@ import { SPECIES, SPECIES_LIST, speciesDefaults } from './species.js';
 import { growTree, seasonsForAge } from './growth.js';
 import growthWorkerURL from './growth.worker.js?worker&url';
 import { meshTree, detailFromQuality, qualityForTarget } from './mesher.js';
-import { barkTextures, leafAtlas, BARK_RECIPES } from './textures.js';
+import { fruitSkin, barkTextures, leafAtlas, BARK_RECIPES } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
 import { Environment } from './environment.js';
 import { ImpostorBaker, impostorMaterial, impostorGeometry, atlasToPNG } from './impostor.js';
@@ -40,10 +46,33 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 60
 camera.position.set(18, 7, 22);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.495;
+controls.maxPolarAngle = Math.PI * .58;
 controls.target.set(0, 6, 0);
 
 const env = new Environment(renderer, scene);
+const render = finish(renderer,scene,env);
+const fx = defaults(SAVER || matchMedia('(pointer: coarse)').matches);
+if (['Low','High','Adaptive'].includes(params.get('quality'))) fx.quality = params.get('quality');
+const flatGround = env.ground.geometry;
+env.woodland = woodlandTerrain();
+const soil = surface(env.ground.material,true);
+let specimenFloor;
+function updateFloor() {
+  const single = state.mode === 'Tree' && !!specimenFloor;
+  const wild = state.mode === 'Jungle';
+  env.ground.visible = !single;
+  env.ground.geometry = wild ? env.woodland.grid : flatGround;
+  if (env.ground.material.vertexColors !== wild) {
+    env.ground.material.vertexColors = wild;
+    env.ground.material.needsUpdate = true;
+  }
+  soil.value = wild ? .93 : .7;
+  if (env.grass) env.grass.visible = !single && state.grass;
+  if (specimenFloor) {
+    specimenFloor.visible = single;
+    specimenFloor.getObjectByName('Grass').visible = state.grass;
+  }
+}
 const baker = new ImpostorBaker(renderer);
 const forest = new Forest(scene);
 
@@ -52,7 +81,7 @@ const state = {
   species: params.get('species') || 'oak',
   seed: +(params.get('seed') || 1234),
   age: +(params.get('age') || 60),
-  season: params.get('season') || 'summer',
+  season: params.get('season') || (params.get('view')==='Flowers' ? 'spring' : 'summer'),
   view: 'Auto LOD',
   wireframe: false,
   lodTargets: [Infinity, 30000, 9000, 2500],
@@ -283,6 +312,8 @@ async function setMode(mode) {
   state.mode = mode;
   const isJ = mode === 'Jungle';
   const isP = mode === 'Garden' || mode === 'Farm';
+  camera.near = mode === 'Garden' ? .018 : .1;
+  camera.updateProjectionMatrix();
   hero.visible = !isJ && !isP;
   fields.group.visible = isP;
   state.forestMode = mode === 'Forest';
@@ -291,12 +322,13 @@ async function setMode(mode) {
   jungle.group.visible = isJ;
   if (skirt) skirt.visible = isJ || mode === 'Farm';
   if (isJ && jungle.variants.length) buildSkirt();
-  env.setGrass(state.grass && mode !== 'Farm', isJ ? 20000 : 90000, isJ ? 16 : 42);
+  env.setGrass(state.grass && mode !== 'Farm' && mode !== 'Tree', isJ ? 20000 : 90000, isJ ? 16 : 42);
+  updateFloor();
   env.ground.material.color.set(isJ ? GROUND_TINT[state.forestType] ?? 0x8a7a5a : mode === 'Farm' ? 0xb8a878 : 0xd8d8d8);
   if (isP) {
     await buildFields();
     buildSkirt();
-    cameraView(mode === 'Farm' ? 'Over the crop' : 'Garden tour');
+    cameraView(mode === 'Farm' ? 'Over the crop' : (['Hibiscus','Jasmine','Bougainvillea','Oleander','Lantana'].includes(params.get('view')) ? params.get('view') : 'Garden tour'));
   } else if (isJ) {
     // reuse the cached trees only if they belong to the requested forest type
     if (!jungle.variants.length || jungle.type !== state.forestType) {
@@ -312,6 +344,7 @@ async function setMode(mode) {
   updateStats();
 }
 function cameraView(v) {
+  state.cameraView = v;
   state.tour = v === 'Canopy flyover' || v === 'Over the crop' || v === 'Garden tour';
   if (state.mode === 'Farm') {
     const F = FARMS[state.crop], H = PLANTS[state.crop].h;
@@ -322,12 +355,20 @@ function cameraView(v) {
     return;
   }
   if (state.mode === 'Garden') {
+    const name = v.toLowerCase();
+    const blooms = fields.group.getObjectByName(name+' flowers');
+    if (blooms) {
+      const shot = flowerView(blooms.userData,{name},env.sunDir,camera);
+      controls.target.copy(shot.center).add(blooms.position);
+      camera.position.copy(controls.target).addScaledVector(shot.direction,shot.distance);
+      controls.update();
+    }
     if (v === 'Overview') { camera.position.set(0, 16, 30); controls.target.set(0, 0, 0); }
     tourT = 0;
     return;
   }
   if (v === 'Clearing') { camera.position.set(0, 1.7, 8); controls.target.set(0, 7, -40); }
-  else if (v === 'Forest floor') { const p = jungle.interiorPoint(); camera.position.set(p.x, 1.7, p.z); controls.target.set(p.x - 20, 6, p.z - 12); }
+  else if (v === 'Forest floor') { const p = jungle.interiorPoint(); camera.position.set(p.x, p.y + 1.7, p.z); controls.target.set(p.x - 20, p.y + 4, p.z - 12); }
   else if (v === 'Aerial') { camera.position.set(120, 110, 150); controls.target.set(0, 10, 0); }
   else if (v === 'Canopy flyover') { tourT = 0; }
   else if (v === 'Edge') { camera.position.set(4, 7, 12); controls.target.set(-4, 13, -40); }
@@ -336,33 +377,45 @@ let tourT = 0;
 
 // ── materials ────────────────────────────────────────────────
 const mats = {
+  flowers: flowerMaterial(),
   bark: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 })),
-  leaf: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.88, metalness: 0, envMapIntensity: 0.45 }), { leaf: true }),
+  leaf: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.69, metalness: 0, envMapIntensity: 0.45 }), { leaf: true }),
   barkDepth: windDepthMaterial(null),
   leafDepth: null,
   fruit: patchWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 })),
 };
+const barkDetail = surface(mats.bark);
 function seasonLeafColor() {
   const c = new THREE.Color(P.leaf.color);
   if (state.season === 'spring' && P.leaf.type === 'broad') c.lerp(new THREE.Color('#a8c84a'), 0.35);
   if (state.season === 'autumn' && P.leaf.type === 'broad') c.set('#d29a3a');
   return '#' + c.getHexString();
 }
+function specimenBloom() {
+  // The generator and CLI retain ornamental flowers through autumn.
+  return flowerColor(P,state.season==='autumn' ? 'summer' : state.season,P.showFlowers);
+}
 function updateTextures() {
   const bark = barkTextures(P.bark.style, P.bark.tint, P.bark.depth);
+  barkDetail.value = barkWeight(P);
   mats.bark.map = bark.map;
   mats.bark.normalMap = bark.normalMap;
   mats.bark.normalScale.set(1, 1).multiplyScalar(Math.max(0.2, P.bark.depth));
   mats.bark.needsUpdate = true;
-  const blossom = state.season === 'winter' ? null : (P.leaf.flowers || (state.season === 'spring' ? P.leaf.blossom : null));
+  const blossom = specimenBloom();
   const atlas = leafAtlas(P.leaf, seasonLeafColor(), blossom);
+  mats.fruit.map = fruitSkin(P.name);
+  mats.fruit.needsUpdate = true;
   mats.leaf.map = atlas.map;
+  mats.leaf.normalMap = atlas.normalMap;
+  mats.leafDepth?.dispose();
   mats.leaf.needsUpdate = true;
   mats.leafDepth = windDepthMaterial(atlas.map);
   return atlas;
 }
 
 // ── tree asset ───────────────────────────────────────────────
+const heroDistances = [0, 2.65, 3.5, 7];
 const hero = new THREE.Group();
 hero.name = 'tree';
 scene.add(hero);
@@ -373,14 +426,13 @@ let impostorMesh = null;
 function meshParams() {
   const p = structuredClone(P);
   p.showLeaves = P.showLeaves;
-  if (state.season !== 'spring') p.leaf.blossom = null;
-  if (p.leaf.flowers && state.season !== 'winter') p.leaf.blossom = p.leaf.flowers;
+  p.leaf.blossom = specimenBloom();
   if (state.season === 'spring' && p.leaf.type === 'broad') p.leaf.size *= 0.85;
   return p;
 }
 
 function disposeLods() {
-  for (const l of asset.lods) { l.branches.dispose(); l.leaves?.dispose(); l.fruit?.dispose(); }
+  for (const l of asset.lods) { l.branches.dispose(); l.leaves?.dispose(); l.fruit?.dispose(); l.flowers?.dispose(); }
   asset.lods = [];
 }
 
@@ -389,7 +441,8 @@ function buildLods(full = false) {
   const sk = asset.sk;
   const p = meshParams();
   const opts = { seed: state.seed, season: state.season };
-  const lod0 = meshTree(sk, p, detailFromQuality(1), opts);
+  const lod0 = meshTree(sk, p, detailFromQuality(1), {...opts,foldLeaves:true,cinematic:true});
+  addFlowers(lod0,p,state.seed);
   asset.lods.push({ ...lod0, q: 1 });
   if (full) {
     for (let k = 1; k < 4; k++) {
@@ -409,12 +462,20 @@ function makeMeshes(lod) {
   l.customDepthMaterial = mats.leafDepth;
   b.name = 'branches';
   l.name = 'leaves';
-  if (!lod.fruit?.attributes.position) return [b, l];
+  const parts = [b,l];
+  if (lod.flowers) {
+    const flowers = new THREE.Mesh(lod.flowers,mats.flowers);
+    flowers.name = 'flowers';
+    flowers.customDepthMaterial = mats.barkDepth;
+    flowers.castShadow = flowers.receiveShadow = true;
+    parts.push(flowers);
+  }
+  if (!lod.fruit?.attributes.position) return parts;
   const f = new THREE.Mesh(lod.fruit, mats.fruit);
   f.castShadow = f.receiveShadow = true;
   f.customDepthMaterial = mats.barkDepth;
   f.name = 'fruit';
-  return [b, l, f];
+  return [...parts,f];
 }
 
 function rebuildHero() {
@@ -426,7 +487,7 @@ function rebuildHero() {
   const viewIdx = ['LOD 0', 'LOD 1', 'LOD 2', 'LOD 3'].indexOf(state.view);
   if (state.view === 'Auto LOD' && asset.lods.length === 4) {
     lodObject = new THREE.LOD();
-    const dists = [0, 1.6, 3.5, 7].map((x) => x * H);
+    const dists = heroDistances.map((x) => x * H);
     asset.lods.forEach((lod, k) => {
       const g = new THREE.Group();
       g.add(...makeMeshes(lod));
@@ -446,7 +507,7 @@ function rebuildHero() {
     const lod = asset.lods[Math.max(0, Math.min(asset.lods.length - 1, viewIdx))];
     hero.add(...makeMeshes(lod));
   }
-  mats.bark.wireframe = mats.leaf.wireframe = state.wireframe;
+  mats.bark.wireframe = mats.leaf.wireframe = mats.flowers.wireframe = state.wireframe;
 }
 
 let detailTimer = 0;
@@ -494,6 +555,17 @@ const updates = createTreeUpdates({
 });
 const { regenerate, regrow, remesh } = updates;
 
+function rebuildFloor(sk) {
+  if (specimenFloor) { scene.remove(specimenFloor); specimenFloor.dispose(); }
+  specimenFloor = createForestFloor({height:asset.height,radius:asset.extent,trunkRadius:sk.radius[0],
+    seed:state.seed,species:P.name,bark:mats.bark});
+  surface(specimenFloor.getObjectByName('Soil').material,true);
+  scene.add(specimenFloor);
+  updateFloor();
+  const roots = specimenFloor.getObjectByName('Surface roots');
+  if (roots) surface(roots.material).value = barkWeight(P);
+}
+
 function applyTree(skeleton, frame) {
   const t0 = performance.now();
   if (skeleton) {
@@ -506,24 +578,31 @@ function applyTree(skeleton, frame) {
   asset.height = Math.max(1, sk.height);
   asset.extent = Math.max(0.5, sk.extent);
   windUniforms.uTreeH.value = asset.height;
+  rebuildFloor(sk);
   if (asset.impostor) { asset.impostor.albedo.dispose(); asset.impostor.normal.dispose(); asset.impostor = null; }
   rebuildHero();
   const R = Math.max(asset.height, asset.extent * 2) * 0.7 + 2;
   if (state.mode !== 'Jungle') env.fitShadow(new THREE.Vector3(0, asset.height * 0.45, 0), R);
-  if (frame || !framed) frameTree();
+  if (frame || !framed) {
+    frameTree();
+    if (state.mode==='Tree' && params.get('view')==='Flowers') closeup('flowers');
+    if (state.mode==='Tree' && params.get('view')==='Fruit' && asset.lods[0].fruitCount) closeup('fruit');
+  }
   asset.meshMs = performance.now() - t0;
   updateStats();
   scheduleDetail();
 }
 
 function frameTree() {
+  controls.maxPolarAngle = Math.PI*.58;
   framed = true;
   const H = asset.height, E = asset.extent;
   const top = H + (P.form === 'palm' ? P.leaf.size * 0.6 : 0);
-  const d = Math.max(top * 1.15, E * 2) * 1.3 + 3;
-  controls.target.set(0, top * 0.5, 0);
-  const dir = new THREE.Vector3(0.62, 0.2, 0.76).normalize();
+  const d = Math.max(top * 1.15, E * 2, 2.05*E / camera.aspect) * 1.3 + 3;
+  controls.target.set(0, top * 0.38, 0);
+  const dir = new THREE.Vector3(0.62, camera.aspect < .85 ? .055 : -.105, 0.76).normalize();
   camera.position.copy(controls.target).addScaledVector(dir, d);
+  camera.position.y = Math.max(camera.position.y, Math.min(.8,top*.26));
   controls.update();
 }
 
@@ -550,6 +629,7 @@ async function timeLapse() {
     asset.height = Math.max(1, sk.height);
     asset.extent = Math.max(0.5, sk.extent);
     windUniforms.uTreeH.value = asset.height;
+    rebuildFloor(sk);
     buildLods(false);
     rebuildHero();
     ui.ageLabel = a;
@@ -631,7 +711,7 @@ async function exportGLB(all) {
   root.name = `${state.species}_${state.seed}_${state.age}y`;
   const eb = exportMaterial(mats.bark), el = exportMaterial(mats.leaf);
   const lodsToExport = exportLevels(asset.lods, all, state.view, lodObject?.getCurrentLevel());
-  const dists = [0, 1.6, 3.5, 7].map((x) => x * asset.height);
+  const dists = heroDistances.map((x) => x * asset.height);
   for (const [lod, i] of lodsToExport) {
     const g = new THREE.Group();
     g.name = `LOD${i}`;
@@ -639,7 +719,12 @@ async function exportGLB(all) {
     const b = new THREE.Mesh(exportGeometry(lod.branches), eb); b.name = `LOD${i}_branches`;
     g.add(b);
     if (lod.leaves.attributes.position) { const l = new THREE.Mesh(exportGeometry(lod.leaves), el); l.name = `LOD${i}_leaves`; g.add(l); }
-    if (lod.fruit?.attributes.position) { const f = new THREE.Mesh(exportGeometry(lod.fruit), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, name: 'fruit' })); f.name = `LOD${i}_fruit`; g.add(f); }
+    if (lod.flowers) {
+      const flowers = new THREE.Mesh(exportGeometry(lod.flowers), new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.67,name:'flowers'}));
+      flowers.name = `LOD${i}_flowers`;
+      g.add(flowers);
+    }
+    if (lod.fruit?.attributes.position) { const f = new THREE.Mesh(exportGeometry(lod.fruit), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, map:mats.fruit.map, name: 'fruit' })); f.name = `LOD${i}_fruit`; g.add(f); }
     root.add(g);
   }
   root.userData = { generator: 'forest tree generator', species: state.species, seed: state.seed, age: state.age, params: P };
@@ -656,7 +741,7 @@ async function exportGLB(all) {
         const nodes = writer.json.nodes, rootIdx = writer.nodeMap.get(root);
         nodes[rootIdx].children = [id[0]];
         nodes[id[0]].extensions = { ...(nodes[id[0]].extensions || {}), MSFT_lod: { ids: id.slice(1) } };
-        nodes[id[0]].extras = { ...(nodes[id[0]].extras || {}), MSFT_screencoverage: [1.6, 3.5, 7].map((d) => +(1 / (2 * d * Math.tan(Math.PI / 6))).toFixed(4)).concat(0) };
+        nodes[id[0]].extras = { ...(nodes[id[0]].extras || {}), MSFT_screencoverage: heroDistances.slice(1).map((d) => +(1 / (2 * d * Math.tan(Math.PI / 6))).toFixed(4)).concat(0) };
         writer.extensionsUsed.MSFT_lod = true;
       },
     }));
@@ -666,6 +751,7 @@ async function exportGLB(all) {
 }
 function exportPNG() {
   const prev = { sky: env.sky.visible, ground: env.ground.visible, grass: env.grass?.visible, bg: scene.background, fog: scene.fog };
+  if (specimenFloor) specimenFloor.visible = false;
   env.sky.visible = false; env.ground.visible = false; if (env.grass) env.grass.visible = false;
   scene.fog = null;
   renderer.setClearColor(0x000000, 0);
@@ -673,6 +759,7 @@ function exportPNG() {
   download(renderer.domElement.toDataURL('image/png'), `${state.species}_${state.seed}.png`);
   env.sky.visible = prev.sky; env.ground.visible = prev.ground; if (env.grass) env.grass.visible = prev.grass;
   scene.fog = prev.fog;
+  updateFloor();
 }
 function exportImpostor() {
   if (!asset.impostor) bakeImpostor();
@@ -710,10 +797,11 @@ const BARK_STYLES = ['oak', 'birch', 'pine', 'spruce', 'poplar', 'willow', 'mapl
 const LEAF_SHAPES = ['oak', 'birch', 'pine', 'spruce', 'poplar', 'willow', 'maple', 'beech', 'cypress', 'acacia', 'cherry', 'olive'];
 const LEAF_TYPE = { pine: 'needle', spruce: 'needle', cypress: 'scale' };
 
+let renderPanel;
 function rebuildGUI() {
   if (gui) gui.destroy();
   gui = new GUI({ title: 'Tree generator', width: 300 });
-  if (params.get('ui') === '0') gui.hide();
+  if (params.get('ui') === '0' || innerWidth<=700) gui.hide();
   const actions = {
     randomize: () => { state.seed = Math.floor(Math.random() * 1e6); gui.controllersRecursive().forEach((c) => c.updateDisplay()); regrow(); },
     grow: () => timeLapse(),
@@ -777,6 +865,13 @@ function rebuildGUI() {
 
   const lf = gui.addFolder('Leaves');
   lf.add(P, 'showLeaves').name('Show leaves').onChange(remesh);
+  if (flowerColor(P,'spring')) {
+    const bloom = {mode:P.showFlowers == null ? 'Seasonal' : P.showFlowers ? 'On' : 'Off'};
+    lf.add(bloom,'mode',['Seasonal','On','Off']).name('Flowers').onChange(mode=>{
+      P.showFlowers = mode==='Seasonal' ? undefined : mode==='On';
+      remesh();
+    });
+  }
   if (P.fruit) lf.add(P, 'showFruit').name('Show fruit / pods').onChange(remesh);
   lf.add(state, 'season', ['spring', 'summer', 'autumn', 'winter']).name('Season').onChange(remesh);
   lf.add(P.leaf, 'shape', LEAF_SHAPES).name('Leaf shape').onChange((v) => { P.leaf.type = LEAF_TYPE[v] || 'broad'; remesh(); });
@@ -792,7 +887,7 @@ function rebuildGUI() {
   lf.close();
 
   const lod = gui.addFolder('LOD & impostors');
-  lod.add(state, 'view', ['Auto LOD', 'LOD 0', 'LOD 1', 'LOD 2', 'LOD 3', 'Impostor']).name('Show').onChange(rebuildHero);
+  lod.add(state, 'view', ['Auto LOD', 'LOD 0', 'LOD 1', 'LOD 2', 'LOD 3', 'Impostor']).name('Show').listen().onChange(rebuildHero);
   lod.add(state.lodTargets, '1', 1000, 120000, 500).name('LOD 1 target tris').onChange(scheduleDetail);
   lod.add(state.lodTargets, '2', 300, 40000, 100).name('LOD 2 target tris').onChange(scheduleDetail);
   lod.add(state.lodTargets, '3', 100, 12000, 50).name('LOD 3 target tris').onChange(scheduleDetail);
@@ -817,10 +912,33 @@ function rebuildGUI() {
   cond.add(state, 'azOffset', -180, 180, 1).name('Sun direction offset').onChange(applyConditions);
 
   const e = gui.addFolder('Render');
-  e.add(state, 'grass').name('Grass').onChange((v) => env.setGrass(v, state.mode === 'Jungle' ? 20000 : 90000, state.mode === 'Jungle' ? 16 : 42));
+  renderPanel = e;
+  e.add(state, 'grass').name('Grass').onChange((v) => {
+    env.setGrass(v && state.mode!=='Tree', state.mode === 'Jungle' ? 20000 : 90000, state.mode === 'Jungle' ? 16 : 42);
+    updateFloor();
+  });
+  e.add(fx,'quality',['Adaptive','High','Low']).name('Quality');
+  for (const [key,label] of Object.entries(effectLabels)) {
+    if (key !== 'shadows') e.add(fx,key).name(label);
+  }
+  e.add(fx,'cascades').name('Forest cascades');
   e.add(state, 'shadows').name('Shadows').onChange((v) => { env.sun.castShadow = v; });
   e.add(state, 'exposure', 0.3, 2.5, 0.01).name('Exposure');
   e.add(actions, 'frame').name('Frame tree');
+  if (hasFlowerModel(P.name)) e.add({flowers:async()=>{
+    if (!['Auto LOD','LOD 0'].includes(state.view)) {
+      state.view = 'LOD 0';
+      rebuildHero();
+    }
+    if (!asset.lods[0]?.flowers) {
+      P.showLeaves = true;
+      P.showFlowers = true;
+      rebuildGUI();
+      await regenerate({frame:false});
+    }
+    closeup('flowers');
+  }},'flowers').name('Flower close-up');
+  if (P.fruit) e.add({fruit:()=>closeup('fruit')},'fruit').name('Fruit close-up');
   e.close();
 
   const j = gui.addFolder('Jungle');
@@ -877,12 +995,33 @@ const timer = new THREE.Timer();
 let frames = 0, fpsT = 0;
 let lastFrame = 0;
 const saverFps = { value: 30 };
+let sampleTime = 0, sampleCount = 0, adaptiveRatio = 1;
+function adjustQuality(dt) {
+  if (SAVER) return;
+  const max = Math.min(devicePixelRatio,1.5);
+  if (fx.quality === 'Adaptive' && !jungleProgress && !fieldsProgress && dt>0 && dt<.2) {
+    sampleTime += dt;
+    sampleCount++;
+    if (sampleTime > 2) {
+      const rate = sampleCount/sampleTime;
+      if (rate<55) adaptiveRatio = Math.max(.7,adaptiveRatio-.15);
+      if (rate>59) adaptiveRatio = Math.min(max,adaptiveRatio+.05);
+      sampleCount = sampleTime = 0;
+    }
+  }
+  const ratio = fx.quality === 'Low' ? .8 : fx.quality === 'High' ? Math.min(devicePixelRatio,2) : adaptiveRatio;
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+}
 function loop(now = 0) {
   if (SAVER && now - lastFrame < 1000 / saverFps.value - 2) { requestAnimationFrame(loop); return; }
   lastFrame = now;
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.25);
+  adjustQuality(dt);
   windUniforms.uTime.value += dt;
+  // Reduce sway at macro distances so a small flower stays in the frame.
+  const macro = state.mode==='Tree' || state.mode==='Garden';
+  windUniforms.uWind.value = state.wind * (macro ? THREE.MathUtils.smoothstep(controls.getDistance(),0,1.8) : 1);
   if (state.dayCycle) {
     state.hours = (state.hours + dt * state.cycleSpeed / 60) % 24;
     applyConditions();
@@ -907,23 +1046,38 @@ function loop(now = 0) {
     const a = tourT * 0.05;
     const R = state.jungleRadius * 0.3;
     // glide just over the canopy, looking ahead toward the horizon
-    camera.position.set(Math.cos(a) * R, 44 + Math.sin(tourT * 0.13) * 4, Math.sin(a) * R);
+    camera.position.set(Math.cos(a) * R, 38 + Math.sin(tourT * 0.13) * 3, Math.sin(a) * R);
     const b = a + 0.75;
-    controls.target.set(Math.cos(b) * R * 1.1, 28 + Math.sin(tourT * 0.09) * 3, Math.sin(b) * R * 1.1);
+    controls.target.set(Math.cos(b) * R * 1.1, 31 + Math.sin(tourT * 0.09) * 2, Math.sin(b) * R * 1.1);
   }
   controls.update();
+  if (state.mode !== 'Jungle') {
+    const {x,z} = camera.position;
+    const base = specimenFloor?.visible && Math.max(Math.abs(x),Math.abs(z))<500 ? specimenFloor.elevation(x,z) : 0;
+    camera.position.y = Math.max(base+.1,camera.position.y);
+  }
   if (state.mode === 'Jungle') {
+    const {x,z} = camera.position;
+    if (Math.max(Math.abs(x),Math.abs(z))<259) camera.position.y = Math.max(camera.position.y,env.woodland.elevation(x,z)+.24);
+    if (jungle.brush) jungle.brush.visible = state.grass && fx.quality!=='Low';
     env.fitShadow(new THREE.Vector3(controls.target.x, 10, controls.target.z), 48);
-    jungle.update(camera, state.jungleLod);
+    const lodBudget = fx.quality==='Low' ? .64 : fx.quality==='Adaptive' ? Math.min(1,adaptiveRatio) : 1;
+    jungle.update(camera, state.jungleLod * lodBudget);
   }
   if (state.mode === 'Farm' || state.mode === 'Garden') {
     env.fitShadow(new THREE.Vector3(controls.target.x, 2, controls.target.z), state.mode === 'Farm' ? 30 : 26);
     fields.update(camera);
   }
+  env.fog.density = env.baseFogDensity * (state.mode==='Jungle' && state.weather==='clear' ? 1.98 : 1);
   env.update(camera, dt);
-  renderer.toneMappingExposure = state.exposure * env.exposureMul;
+  const underCanopy = state.mode==='Jungle' ? 1-THREE.MathUtils.smoothstep(camera.position.y,3,24) : 0;
+  renderer.toneMappingExposure = state.exposure * env.exposureMul * (1+.42*underCanopy);
   if (state.forestMode) forest.update(camera, state.lodScale);
-  renderer.render(scene, camera);
+  const low = fx.quality === 'Low';
+  const large = state.mode === 'Jungle' || state.mode === 'Forest';
+  scanned.value = fx.scans && !low && state.mode !== 'Farm' && state.mode !== 'Garden';
+  fx.shadows = state.shadows;
+  render(camera, low ? {...fx,hdri:false,ao:false,rays:false,grade:false,bloom:false,cascades:false} : fx, large);
   frames++;
   fpsT += dt;
   if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; updateStats(); }
@@ -940,7 +1094,7 @@ addEventListener('resize', () => {
 P.shadeDensity = P.shadeDensity ?? 0.22;
 applyConditions();
 if (params.get('wind')) setWindPreset(params.get('wind')); else applyWind();
-env.setGrass(state.grass);
+env.setGrass(state.grass && state.mode!=='Tree' && state.mode!=='Jungle');
 rebuildGUI();
 if (!SAVER) regenerate({ frame: true }).then(() => { if (state.mode !== 'Tree') setMode(state.mode).then(() => demo?.refresh()); });
 loop();
@@ -975,12 +1129,19 @@ if (params.get('ui') !== '0') {
       gui.controllersRecursive().forEach((c) => c.updateDisplay());
       demo.refresh();
     },
-    async showTree() { await setMode('Tree'); gui.show(); gui.open(); gui.controllersRecursive().forEach((c) => c.updateDisplay()); demo.refresh(); },
+    async showTree() { await setMode('Tree'); if (innerWidth>700) gui.show(); gui.open(); gui.controllersRecursive().forEach((c) => c.updateDisplay()); demo.refresh(); },
     setSpecies(v) {
       state.species = v; P = speciesDefaults(v); P.showLeaves = true; rebuildGUI(); regenerate({ frame: true });
     },
     cameraView: (v) => { cameraView(v); demo.refresh(); },
-    toggleGUI: () => (gui._hidden ? gui.show() : gui.hide()),
+    toggleGUI() {
+      if (!gui._hidden) return gui.hide();
+      gui.show();
+      gui.open();
+      if (state.mode !== 'Tree') {
+        for (const folder of gui.folders) folder.open(folder === renderPanel);
+      }
+    },
     setTime(h) { state.dayCycle = false; state.hours = h; applyConditions(); gui.controllersRecursive().forEach((c) => c.updateDisplay()); },
     toggleCycle() { state.dayCycle = !state.dayCycle; gui.controllersRecursive().forEach((c) => c.updateDisplay()); },
     setWeather(w) { state.weather = w; applyConditions(); setWindPreset(WEATHER_WIND[w]); },
@@ -995,6 +1156,14 @@ if (params.get('ui') !== '0') {
 function closeup(which = 'auto') {
   const lod = asset.lods[0];
   if (!lod) return null;
+  if (which==='flowers') {
+    const shot = flowerView(lod,P,env.sunDir,camera);
+    if (!shot) return null;
+    controls.target.copy(shot.center);
+    camera.position.copy(shot.center).addScaledVector(shot.direction,shot.distance);
+    controls.update();
+    return 'flowers';
+  }
   const H = asset.height;
   const camDir = new THREE.Vector3().subVectors(camera.position, controls.target).setY(0).normalize();
   const pick = (attr, wantY) => {
@@ -1022,6 +1191,14 @@ function closeup(which = 'auto') {
     controls.update();
     return 'trunk';
   }
+  const shot = which !== 'leaves' && fruitView(lod,env.sunDir,camera);
+  if (shot) {
+    controls.maxPolarAngle = Math.PI*(shot.palm ? .70 : .58);
+    controls.target.copy(shot.center);
+    camera.position.copy(shot.center).addScaledVector(shot.direction,shot.distance);
+    controls.update();
+    return 'fruit';
+  }
   let target = null, kind = 'leaves';
   if (which !== 'leaves' && lod.fruit?.attributes?.position) { target = pick(lod.fruit.attributes.position, H * 0.5); kind = 'fruit'; }
   if (!target) target = pick(lod.leaves?.attributes?.position, H * (P.form === 'palm' ? 0.95 : 0.6));
@@ -1035,7 +1212,7 @@ function closeup(which = 'auto') {
 
 window.__tree = { exportGLB, fields, get fieldsProgress() { return fieldsProgress; },
   closeup,
-  state, get P() { return P; }, asset, regenerate, setView: (v) => { state.view = v; rebuildHero(); }, camera, controls, env, forest,
+  state, fx, get P() { return P; }, asset, regenerate, setView: (v) => { state.view = v; rebuildHero(); }, camera, controls, env, forest,
   setSpecies: (k) => { state.species = k; P = speciesDefaults(k); P.showLeaves = true; P.shadeDensity = P.shadeDensity ?? 0.22; rebuildGUI(); return regenerate({ frame: true }); },
   frameTree, renderer, scene, rebuildForest, jungle, setMode, cameraView, applyConditions, setWindPreset,
 };

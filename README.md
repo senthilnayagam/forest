@@ -1,6 +1,6 @@
 # Forest: a procedural tree generator in three.js
 
-A browser tree generator modelled on the EZ-Tree Pro feature list. Trees are grown by a light-driven simulation rather than drawn from fixed rules. Everything is procedural: the bark, the leaves, the grass and the sky. There are no image files and no model files.
+A browser tree generator modelled on the EZ-Tree Pro feature list. Trees are grown by a light-driven simulation rather than drawn from fixed rules. Tree geometry, foliage, terrain and weather are procedural. The browser layers local bark and soil scans over generated textures and supports HDR environment lighting. See the [rendering guide](RENDERING.md) for controls, effect limits and credits.
 
 **Live demo:** https://senthilnayagam.github.io/forest/ (rebuilt by GitHub Actions on every push to `main`)
 

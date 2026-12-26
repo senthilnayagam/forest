@@ -1,10 +1,14 @@
+import { addFlowers, flowerView, flowerMaterial } from './flowers.js';
+import { finish } from './finish.js';
+import { surface, scanned, barkWeight } from './surfaces.js';
+import { fruitView } from './hanging-fruit.js';
 import { poseTree } from './tree-physics.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Environment } from './environment.js';
 import { growTree } from './growth.js';
 import { meshTree, detailFromQuality } from './mesher.js';
-import { barkTextures, leafAtlas, trimPortraitTextures } from './textures.js';
+import { fruitSkin, barkTextures, leafAtlas, trimPortraitTextures } from './textures.js';
 import { patchWind, windDepthMaterial, windUniforms } from './wind.js';
 import { createForestFloor } from './forest-floor.js';
 import { cinematicLeaves } from './cinematic-leaves.js';
@@ -45,27 +49,35 @@ export function portrait(canvas) {
   controls.maxPolarAngle = Math.PI * 0.515;
   controls.autoRotateSpeed = 1.35;
   let tree, floor, bounds, sk, config, bark, banyan, species, crown, view = 'Front', dirty = true;
-  let refreshLeaves, drifting;
+  let refreshLeaves, drifting, fruitShot, flowerShot;
   let last = performance.now();
   const sun = env.sun;
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00014;
   sun.shadow.radius = 2;
   const update = () => { dirty = true; };
+  const render = finish(renderer,scene,env,update);
   controls.addEventListener('change', update);
   controls.addEventListener('end', () => refreshLeaves?.());
 
   function draw(dt = 0) {
+    const {x,z} = camera.position;
+    if (floor?.visible && Math.max(Math.abs(x),Math.abs(z))<500) {
+      camera.position.y = Math.max(floor.elevation(x,z)+.05,camera.position.y);
+    }
     camera.updateMatrixWorld();
     env.update(camera, dt);
-    renderer.render(scene, camera);
+    render(camera, config);
     dirty = false;
   }
   renderer.setAnimationLoop(now => {
     const dt = Math.min(.05, Math.max(0, (now-last)/1000));
     last = now;
     if (!tree) return;
-    if (config.wind) windUniforms.uTime.value += dt;
+    if (config.wind) {
+      windUniforms.uTime.value += dt;
+      windUniforms.uWind.value = .46 * T.MathUtils.smoothstep(controls.getDistance(),0,1.8);
+    }
     if (controls.autoRotate) controls.update(dt);
     if (drifting?.mesh.visible) { drifting.advance(dt,config.wind); dirty = true; }
     if (dirty || config.wind || controls.autoRotate || env.envDirty) draw(dt);
@@ -73,6 +85,7 @@ export function portrait(canvas) {
 
   function look(settings) {
     config = settings;
+    scanned.value = config.scans;
     const [hours,weather,azOffset] = lightSettings[config.light];
     if (env.hours !== hours || env.weatherName !== weather || env.azOffset !== azOffset) {
       env.setConditions({hours, weather, azOffset});
@@ -101,7 +114,12 @@ export function portrait(canvas) {
     const dir = side ? new V(1,-.11,0) : new V(0,-.11,1);
     const fit = Math.max(size.y, (side ? size.z : size.x) / camera.aspect);
     let d = 0.62 * fit / Math.tan(T.MathUtils.degToRad(camera.fov/2)) + (side ? size.x : size.z) * .22;
-    if (view === 'Crown') {
+    const shot = view === 'Flowers' ? flowerShot : view === 'Fruit' ? fruitShot : null;
+    if (shot) {
+      centre.copy(shot.center);
+      dir.copy(shot.direction);
+      d = shot.distance;
+    } else if (view === 'Crown') {
       centre.y = bounds.max.y * .78;
       dir.set(.32,.38,1);
       d = Math.max(size.z * .68, size.y * .21, .8);
@@ -135,6 +153,7 @@ export function portrait(canvas) {
         dir.set(.6,.045,1);
       }
     }
+    controls.maxPolarAngle=shot?.palm ? Math.PI*.70 : Math.PI*.515;
     controls.target.copy(centre);
     camera.position.copy(centre).addScaledVector(dir.normalize(), d);
     controls.minDistance = .05;
@@ -190,6 +209,7 @@ export function portrait(canvas) {
     const rest = growTree({...structuredClone(base), banyanColumns:banyan && cinema}, age, seed);
     const next = poseTree(rest,p,{seed,season:meshSeason});
     const lod = meshTree(next, p, detailFromQuality(1), {seed, season:meshSeason, cinematic:cinema, foldLeaves:true});
+    addFlowers(lod,p,seed);
     refreshLeaves = null;
     const maps = barkTextures(p.bark.style,p.bark.tint,p.bark.depth,cinema ? 1024 : 512);
     const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.blossom, cinema ? 2048 : 1024);
@@ -207,13 +227,21 @@ export function portrait(canvas) {
       map:maps.map, normalMap:maps.normalMap, roughnessMap:cinema ? roughnessTexture(maps) : null,
       vertexColors:true, envMapIntensity:.42,
     }));
+    surface(wood,false,update).value = barkWeight(p);
     add('bark',lod.branches,wood);
     add('leaves',lod.leaves,patchWind(new T.MeshStandardMaterial({
-      map:atlas.map, vertexColors:true, roughness:.84, alphaTest:.48, side:T.DoubleSide, envMapIntensity:.48,
+      map:atlas.map, normalMap:atlas.normalMap, vertexColors:true, roughness:.69, alphaTest:.48, side:T.DoubleSide, envMapIntensity:.48,
     }),{leaf:true}));
-    add('fruit',lod.fruit,patchWind(new T.MeshStandardMaterial({vertexColors:true,roughness:.65})));
+    if (lod.flowers) add("flowers",lod.flowers,flowerMaterial());
+    const skin = fruitSkin(p.name);
+    add('fruit',lod.fruit,patchWind(new T.MeshStandardMaterial({
+      vertexColors:true,roughness:skin ? .52 : .65,map:skin,
+    })));
 
     const ground = createForestFloor({height:next.height,radius:next.extent,trunkRadius:next.radius[0],seed,species:p.name,bark:maps,litter});
+    surface(ground.getObjectByName('Soil').material,true,update);
+    const roots = ground.getObjectByName('Surface roots');
+    if (roots) surface(roots.material,false,update).value = barkWeight(p);
     if (tree) {
       scene.remove(tree, floor);
       floor.dispose();
@@ -234,6 +262,10 @@ export function portrait(canvas) {
     windUniforms.uTreeH.value = sk.height;
     env.fitShadow(bounds.getCenter(new V()),bounds.getSize(new V()).length()*.56);
     look(settings);
+    flowerShot = flowerView(lod,p,env.sunDir,camera);
+    if (!flowerShot && view==='Flowers') view='Front';
+    fruitShot = fruitView(lod,env.sunDir,camera);
+    if (!fruitShot && view==='Fruit') view='Front';
     frame();
     if (cinema) {
       const detail = cinematicLeaves(lod, p, seed, camera.position);
@@ -253,7 +285,7 @@ export function portrait(canvas) {
     }
     const shape = profile();
     const triangles = tree.children.reduce((n,m)=>n+(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3,0);
-    return {height:bounds.max.y, triangles, shape, physics:next.physics};
+    return {height:bounds.max.y, triangles, shape, physics:next.physics, canFrameFlowers:!!flowerShot, canFrameFruit:!!fruitShot};
   }
 
   async function still() {

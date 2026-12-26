@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installCanvasShim } from '../cli/canvas2d.mjs';
 import { barkTextures, leafAtlas } from '../src/textures.js';
+import { SHRUBS } from '../src/plants.js';
 import { SPECIES } from '../src/species.js';
 
 installCanvasShim();
@@ -40,5 +41,14 @@ test('needle and compound sprays vary across the atlas and keep transparent tips
       masks.add(mask.toString('base64'));
     }
     assert.equal(masks.size, 4, name);
+  }
+});
+
+test('flowering trees and shrubs use the same leaf-only texture in bloom',()=>{
+  for (const preset of [...Object.values(SPECIES),...Object.values(SHRUBS).map(s=>s.over)]) {
+    const {leaf}=preset;
+    const foliage=leafAtlas(leaf,leaf.color,null,128);
+    const inBloom=leafAtlas(leaf,leaf.color,leaf.flowers||leaf.blossom||'#ff0099',128);
+    assert.deepEqual(inBloom.canvas.rgba(),foliage.canvas.rgba(),leaf.shape);
   }
 });

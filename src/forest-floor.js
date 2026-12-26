@@ -6,7 +6,7 @@ const TAU = Math.PI * 2;
 const { smoothstep, clamp } = THREE.MathUtils;
 
 // Periodic value noise shared by the fine soil texture and broad vegetation patches.
-function field(rng, n) {
+export function field(rng, n) {
   const table = Float32Array.from({ length: n * n }, () => rng.signed());
   return (x, z) => {
     const i = Math.floor(x), j = Math.floor(z);
@@ -41,7 +41,7 @@ function soilTexture(rng) {
 
 function terrain(rng, crown, trunk, moist) {
   // Concentrate triangles near the roots, then space them out across the hills.
-  const half = 92, stride = 2 * half + 1;
+  const half = 85, stride = 2 * half + 1;
   const grid = new THREE.PlaneGeometry(1, 1, half * 2, half * 2);
   const { position, uv } = grid.attributes;
   const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
@@ -180,6 +180,7 @@ export function createForestFloor({ height, radius, trunkRadius, seed = 1, speci
   const extent = clamp(Math.max(height, crown * 2) * 1.45, 7, 38);
   const moist = ['banana', 'bamboo', 'mango', 'banyan', 'coconut', 'areca'].includes(species);
   const { mesh, elevation, cover, map } = terrain(rng, crown, trunk, moist);
+  group.elevation = elevation;
   group.add(mesh);
   if (!['banana','bamboo','coconut','palmyra','date','palm','areca','fern','papaya','mangrove'].includes(species)) {
     const wood = new THREE.Mesh(roots(rng, trunk, elevation),
@@ -239,9 +240,25 @@ export function createForestFloor({ height, radius, trunkRadius, seed = 1, speci
     group.add(instances);
   }
   scatter('Grass', foliage(rng, true), 2200, [0x789342,0x8d9c47,0x577631,0xa5a957,0x618339], extent);
-  scatter('Stones', new THREE.DodecahedronGeometry(1), 135, [0x85755f,0x767165,0x5b544d], extent * 0.58);
+  const stone = new THREE.IcosahedronGeometry(1,1);
+  const rock = stone.attributes.position;
+  for (let i=0;i<rock.count;i++) {
+    const x=rock.getX(i),y=rock.getY(i),z=rock.getZ(i);
+    const r = .92+.13*Math.sin(5*x+3*y)*Math.cos(4*z-y);
+    rock.setXYZ(i,x*r+.14*y,Math.max(-.58,y*r),z*r);
+  }
+  stone.computeVertexNormals();
+  scatter('Stones', stone, 135, [0x85755f,0x767165,0x5b544d], extent * 0.58);
   scatter('Leaf litter', foliage(rng, false), litter, [0xaa7938,0x86652c,0x806433,0xb58946,0x714528], Math.max(3, crown*1.25));
-  scatter('Twigs', new THREE.CylinderGeometry(0.42, 1, 1, 5).rotateZ(Math.PI/2), 68, [0x604a31,0x4f3923], Math.max(3, crown*1.18));
+  const twig = new THREE.CylinderGeometry(.38,1,1,6,5).rotateZ(Math.PI/2);
+  const wood = twig.attributes.position;
+  for (let i=0;i<wood.count;i++) {
+    const t = wood.getX(i)+.5;
+    wood.setZ(i,wood.getZ(i)+1.25*Math.sin(t*5)+.36*Math.sin(t*13));
+    wood.setY(i,wood.getY(i)+.42*Math.sin(t*7));
+  }
+  twig.computeVertexNormals();
+  scatter('Twigs', twig, 68, [0x604a31,0x4f3923], Math.max(3, crown*1.18));
   group.dispose = () => {
     if (!group.children.length) return;
     for (const child of group.children) {

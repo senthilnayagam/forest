@@ -104,7 +104,7 @@ export function cinematicLeaves(lod, p, seed = 1, eye = null) {
     const turn = rng.signed() * 0.48, phase = rng.next() * Math.PI * 2;
     const tone = rng.range(0.81, 1.24), fold = rng.range(0.09, 0.26);
     const curl = rng.signed() * 0.08;
-    const strength = Math.min(length * 0.9, 0.58);
+    const strength = Math.min(length * 0.9, lod.flowerBounds ? .025 : .58);
     for (let k = 0; k < ROWS; k++) {
       const t = k / (ROWS - 1);
       center.copy(origin).addScaledVector(axis, t * length).addScaledVector(side, curl * length * t * t);
@@ -227,6 +227,12 @@ export function cinematicLeaves(lod, p, seed = 1, eye = null) {
       // Each petiole starts on the card's pinned stem and carries all
       // leaflets, so their bases and the petiole sway together.
       const stalk = lf.size * (conifer ? 2.8 : pairs ? (lf.shape === 'neem' ? 1.95 : 1.2) : radial ? 1.04 : 0.32);
+      // Reserve each complete overlay shoot before emitting its vertices.
+      // A card clear of a bloom can still have a long blade growing into it.
+      if (lod.flowerBounds) {
+        const span = stalk + lf.size * (conifer ? 1.9 : size*1.8);
+        if (lod.flowerBounds.some(b=>origin.distanceToSquared(b.center)<(span+b.radius)**2)) continue;
+      }
       const width = lf.size * 0.014;
       for (const t of [0, 1]) for (const sign of [-1, 1]) {
         const point = origin.clone().addScaledVector(axis, stalk * t).addScaledVector(side, sign * width * (1 - t * 0.6));

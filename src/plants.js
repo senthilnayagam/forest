@@ -551,7 +551,7 @@ export const SHRUBS = {
   hibiscus: { label: 'Gudhal (hibiscus)', age: 6, over: {
     internode: 0.14, apical: 0.35, branchAngle: 45, lightSeek: 0.35, gravitropism: 0.1, noise: 0.25, shed: 0.12, tipRadius: 0.003, flare: 0, buttress: 0, stepsAt100: 40,
     bark: { style: 'maple', tint: '#8a7a6a', scale: 0.4, depth: 0.5 },
-    leaf: { shape: 'tea', color: '#2c5e1e', size: 0.09, perBud: 6, colorVar: 0.18, flowers: '#d8141c', flowerAmount: 0.55 } } },
+    leaf: { shape: 'tea', color: '#2c5e1e', size: 0.09, perBud: 6, colorVar: 0.18, flowers: '#d8141c', meshOnlyFlowers: true } } },
   bougainvillea: { label: 'Bougainvillea', age: 7, over: {
     internode: 0.16, apical: 0.3, branchAngle: 55, lightSeek: 0.3, gravitropism: 0.05, droop: 0.35, noise: 0.3, shed: 0.1, tipRadius: 0.003, flare: 0, buttress: 0, stepsAt100: 44,
     bark: { style: 'maple', tint: '#7a6a5a', scale: 0.4, depth: 0.5 },

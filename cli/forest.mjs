@@ -8,6 +8,7 @@
 //   node cli/forest.mjs gen --all --age 40 --out trees/
 //
 // Run `node cli/forest.mjs help` for every option.
+import { addFlowers, flowerColor } from '../src/flowers.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -18,7 +19,7 @@ const { PLANTS, SHRUBS } = await import('../src/plants.js');
 const { poseTree, physicsControls, physicsOptions } = await import('../src/tree-physics.js');
 const { growTree } = await import('../src/growth.js');
 const { meshTree, detailFromQuality, qualityForTarget } = await import('../src/mesher.js');
-const { barkTextures, leafAtlas } = await import('../src/textures.js');
+const { fruitSkin, barkTextures, leafAtlas } = await import('../src/textures.js');
 const { GLBWriter } = await import('./glb.mjs');
 const { encodePNG } = await import('./png.mjs');
 
@@ -128,8 +129,7 @@ fs.mkdirSync(opt.out, { recursive: true });
 function meshParams(P) {
   const p = structuredClone(P);
   p.showLeaves = opt.leaves;
-  if (opt.season !== 'spring') p.leaf.blossom = null;
-  if (p.leaf.flowers && opt.season !== 'winter') p.leaf.blossom = p.leaf.flowers;
+  p.leaf.blossom = flowerColor(P,opt.season==='autumn' ? 'summer' : opt.season);
   if (opt.season === 'spring' && p.leaf.type === 'broad') p.leaf.size *= 0.85;
   if (!opt.fruit) { p.fruit = null; p.leaf.blossom = null; }
   return p;
@@ -169,16 +169,18 @@ for (const name of list) {
       if (!previous || target < previous.tris) {
         const q = Number.isFinite(target) ? qualityForTarget(sk, p, target, mopts).q : 1;
         const candidate = meshTree(sk, p, detailFromQuality(q), mopts);
+        if (k===0 && !opt.tris) addFlowers(candidate,p,seed);
         if (!previous || candidate.tris <= previous.tris) mesh = candidate;
       }
       lods.push({ ...mesh, k });
     }
     // textures (procedural, same code as the browser)
     const bark = barkTextures(P.bark.style, P.bark.tint, P.bark.depth, opt.tex);
-    const blossom = opt.season === 'winter' || !opt.fruit ? null : (P.leaf.flowers || (opt.season === 'spring' ? P.leaf.blossom : null));
+    const blossom = p.leaf.blossom;
     const atlas = opt.leaves ? leafAtlas(P.leaf, seasonLeafColor(P), blossom, opt.tex * 2) : null;
     const base = `${name}_${seed}_${age}y${opt.season !== 'summer' ? '_' + opt.season : ''}${opt.lods === 'all' && opt.format === 'glb' ? '_lods' : ''}`;
-    const tex = { barkMap: pngOf(bark.map.image), barkNormal: pngOf(bark.normalMap.image), leaves: atlas ? pngOf(atlas.canvas) : null };
+    const skin = p.showFruit && p.fruit && fruitSkin(p.name);
+    const tex = { fruit:skin ? pngOf(skin.image) : null, barkMap: pngOf(bark.map.image), barkNormal: pngOf(bark.normalMap.image), leaves: atlas ? pngOf(atlas.canvas) : null };
     // one file per LOD for 'split', and for OBJ (which has no way to mark
     // LODs, so a single file would show all four overlapping)
     const split = lods.length > 1 && (opt.lods === 'split' || opt.format === 'obj');
@@ -199,7 +201,7 @@ for (const name of list) {
       console.log(`${P.label.padEnd(26)} seed ${String(seed).padEnd(6)} ${sk.height.toFixed(1).padStart(5)} m  trunk ${String(Math.round(sk.radius[0] * 200)).padStart(3)} cm  ` +
         `${lods.map((l) => `L${l.k} ${(l.tris / 1000).toFixed(1)}k`).join(' ')} tris  ${((Date.now() - t0) / 1000).toFixed(1)} s  → ${files[0]}`);
     }
-    for (const g of new Set(lods.flatMap((l) => [l.branches, l.leaves, l.fruit]))) g?.dispose();
+    for (const g of new Set(lods.flatMap((l) => [l.branches, l.leaves, l.fruit, l.flowers]))) g?.dispose();
   }
 }
 if (!opt.quiet) console.log(`\n${written} file(s) in ${path.resolve(opt.out)} (${((Date.now() - t00) / 1000).toFixed(1)} s)`);
@@ -249,7 +251,8 @@ function writeGLB(base, lods, tex, meta) {
     name: 'leaves', pbrMetallicRoughness: { baseColorTexture: { index: w.image(tex.leaves, 'leaf_atlas') }, metallicFactor: 0, roughnessFactor: 0.88 },
     alphaMode: 'MASK', alphaCutoff: 0.5, doubleSided: true,
   }) : -1;
-  const fruitMat = w.material({ name: 'fruit', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.5 } });
+  const flowerMat = lods.some(l=>l.flowers) ? w.material({ name:'flowers', doubleSided:true, pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.67} }) : -1;
+  const fruitMat = w.material({ name: 'fruit', pbrMetallicRoughness: { baseColorTexture: tex.fruit ? { index:w.image(tex.fruit,'fruit_skin') } : undefined, baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.5 } });
   const H = meta.sk.height;
   // switch distances in tree heights, and the matching MSFT_lod screen
   // coverage (bounding height / view height at a 60° vertical FOV)
@@ -260,6 +263,7 @@ function writeGLB(base, lods, tex, meta) {
     const add = (part, g, mat) => { if (!g || mat < 0) return; const m = w.mesh(`LOD${l.k}_${part}`, g, mat); if (m !== null) kids.push(w.node({ name: `LOD${l.k}_${part}`, mesh: m })); };
     add('branches', l.branches, barkMat);
     add('leaves', l.leaves, leafMat);
+    add('flowers', l.flowers, flowerMat);
     add('fruit', l.fruit, fruitMat);
     return w.node({ name: `LOD${l.k}`, children: kids, extras: { lodLevel: l.k, switchDistance: +(DIST[l.k] * H).toFixed(2), triangles: l.tris } });
   });
@@ -286,13 +290,14 @@ function writeOBJ(base, lods, tex) {
   const leafA = tex.leaves ? png('leaves', tex.leaves) : null;
   const mtl = [`newmtl bark\nKd 1 1 1\nmap_Kd ${barkA}\nnorm ${barkN}\nmap_Bump ${barkN}`];
   if (leafA) mtl.push(`newmtl leaves\nKd 1 1 1\nmap_Kd ${leafA}\nmap_d ${leafA}`);
-  mtl.push('newmtl fruit\nKd 0.8 0.6 0.2');
+  if (lods.some(l=>l.flowers)) mtl.push('newmtl flowers\nKd 1 1 1');
+  mtl.push(tex.fruit ? 'newmtl fruit\nKd 1 1 1\nmap_Kd '+png('fruit',tex.fruit) : 'newmtl fruit\nKd 0.8 0.6 0.2');
   const mtlFile = path.join(opt.out, base + '.mtl');
   fs.writeFileSync(mtlFile, mtl.join('\n\n') + '\n');
   const out = [`# forest tree generator\nmtllib ${path.basename(mtlFile)}`];
   let vBase = 1;
   for (const l of lods) {
-    for (const [part, g, mat] of [['branches', l.branches, 'bark'], ['leaves', leafA ? l.leaves : null, 'leaves'], ['fruit', l.fruit, 'fruit']]) {
+    for (const [part, g, mat] of [['branches', l.branches, 'bark'], ['leaves', leafA ? l.leaves : null, 'leaves'], ['flowers', l.flowers, 'flowers'], ['fruit', l.fruit, 'fruit']]) {
       const a = g?.attributes;
       if (!a?.position?.count) continue;
       out.push(`o LOD${l.k}_${part}\nusemtl ${mat}`);

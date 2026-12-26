@@ -34,7 +34,13 @@ const css = `
 #loading { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 15; pointer-events: none; }
 #loading div { padding: 14px 20px; border-radius: 12px; background: rgba(16,20,16,0.7); color: #eef3ea; font: 14px ui-sans-serif, system-ui, sans-serif; }
 #stats { bottom: auto !important; top: 14px; }
-@media (max-width: 700px) { #demo { bottom: 8px; padding: 7px 8px; gap: 5px 8px; } #demo .lbl { display: none; } #stats { display: none; } }
+@media (max-width: 700px) { #demo { bottom: 8px; padding: 7px 8px; gap: 5px 8px;
+    box-sizing: border-box; width: calc(100vw - 12px); max-width: 100%; max-height: 42vh; overflow: auto; }
+  #demo .grp { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+  #demo select { max-width: 39vw; min-width: 0; }
+  #demo select, #demo button { padding: 5px; }
+  .lil-gui.root { max-height: 56vh; }
+  #demo .lbl { display: none; } #stats { display: none; } }
 `;
 
 export function createDemoUI(api) {
@@ -87,7 +93,7 @@ export function createDemoUI(api) {
     refresh();
   });
   const stageSel = select([['ripe', 'Ripe, ready to harvest'], ['green', 'Growing (green)']], api.state.cropStage, (v) => api.showFarm(api.state.crop, v));
-  const PLANT_VIEWS = { Garden: [['Garden tour', 'Orbit'], ['Overview', 'Overview']], Farm: [['Over the crop', 'Fly over the crop'], ['Walk the field', 'Walk the rows'], ['Field edge', 'Field edge'], ['Aerial', 'Aerial']] };
+  const PLANT_VIEWS = { Garden: [['Garden tour', 'Orbit'], ['Overview', 'Overview'], ['Hibiscus', 'Hibiscus flowers'], ['Jasmine', 'Jasmine flowers'], ['Bougainvillea', 'Bougainvillea'], ['Oleander', 'Oleander flowers'], ['Lantana', 'Lantana flowers']], Farm: [['Over the crop', 'Fly over the crop'], ['Walk the field', 'Walk the rows'], ['Field edge', 'Field edge'], ['Aerial', 'Aerial']] };
   const plantView = el('select');
   plantView.onchange = () => api.cameraView(plantView.value);
   const speciesSel = select(api.speciesList(), api.state.species, (v) => api.setSpecies(v));
@@ -122,12 +128,15 @@ export function createDemoUI(api) {
         plantView.replaceChildren(...PLANT_VIEWS[api.state.mode].map(([v, t]) => el('option', { value: v, textContent: t })));
         lastPlantMode = api.state.mode;
       }
+      if (PLANT_VIEWS[api.state.mode].some(([v])=>v===api.state.cameraView)) {
+        plantView.value = api.state.cameraView;
+      }
     } else { stageSel.style.display = 'none'; lastPlantMode = null; }
     if (!plants) sceneSel.value = api.sceneValue();
     speciesSel.style.display = isTree ? '' : 'none';
-    settingsBtn.style.display = isTree ? '' : 'none';
+    settingsBtn.textContent = isTree ? '⚙ Tree settings' : '⚙ Render';
     viewSel.style.display = isTree || plants ? 'none' : '';
-    if (!isTree) viewSel.value = api.state.tour ? 'Canopy flyover' : viewSel.value;
+    if (!isTree && !plants) viewSel.value = api.state.cameraView || 'Canopy flyover';
     speciesSel.value = api.state.species;
     skySel.value = api.state.weather;
     for (const [b, on] of buttons) b.classList.toggle('on', !!on());

@@ -18,7 +18,7 @@ h1{font:normal 38px/1.1 Georgia,serif;letter-spacing:-1px}em{font:italic 15px Ge
 #trace:not(.show) polygon{display:none}#trace.editing{pointer-events:auto;cursor:crosshair;touch-action:none}
 .tag,#busy,.tools,#drawing{position:absolute;background:#101811dc;backdrop-filter:blur(10px);border-radius:7px;padding:7px 11px;font-size:12px}
 .tag{top:14px;left:14px;pointer-events:none}#referencePicker{pointer-events:auto;max-width:90%}#referencePicker:disabled{opacity:1;appearance:none;cursor:default;border:none}.live:before{content:'';display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px}
-#busy{right:14px;top:14px}.tools{left:50%;transform:translateX(-50%);bottom:14px;gap:2px;padding:4px;white-space:nowrap}
+#busy{right:14px;top:14px}.tools{width:max-content;max-width:96%;flex-wrap:wrap;justify-content:center;left:50%;transform:translateX(-50%);bottom:14px;gap:2px;padding:4px;white-space:nowrap}
 .tools button,.text,#drawing button{background:transparent;border:0;padding:6px 9px;font-size:12px}.tools button:hover,.tools [aria-pressed=true],#drawing button:hover{background:#475348;color:white}
 #drawing{bottom:12px;left:10px;right:10px;color:var(--accent)}.info{align-items:start}.info div{overflow-wrap:anywhere}#stats{text-align:right}
 .striphead{margin:24px 0 12px}h2{font-size:15px;font-weight:600;letter-spacing:-.2px}

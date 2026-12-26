@@ -57,10 +57,21 @@ export class Forest {
       let f = null;
       if (lod.fruit?.attributes.position) {
         f = new THREE.InstancedMesh(lod.fruit, materials.fruit, N);
+        f.customDepthMaterial = materials.barkDepth;
+        f.receiveShadow = true;
         f.castShadow = k <= 1; f.frustumCulled = false; f.count = 0;
         this.group.add(f);
       }
-      return { b, l, f, tris: lod.tris };
+      let flowers = null;
+      if (lod.flowers) {
+        flowers = new THREE.InstancedMesh(lod.flowers,materials.flowers,N);
+        flowers.customDepthMaterial = materials.barkDepth;
+        flowers.castShadow = flowers.receiveShadow = true;
+        flowers.frustumCulled = false;
+        flowers.count = 0;
+        this.group.add(flowers);
+      }
+      return { b, l, f, flowers, tris: lod.tris };
     });
     if (asset.impostor) {
       const im = new THREE.InstancedMesh(impostorGeometry(asset.impostor), impostorMaterial(asset.impostor, envShared), N);
@@ -90,13 +101,14 @@ export class Forest {
       const c = counts[k]++;
       L.b.setMatrixAt(c, t.m);
       L.l.setMatrixAt(c, t.m);
-      L.f?.setMatrixAt(c, t.m);
+      L.f?.setMatrixAt(c, t.m); L.flowers?.setMatrixAt(c, t.m);
     }
     let tris = 0;
     this.levels.forEach((L, k) => {
       L.b.count = L.l.count = counts[k];
       L.b.instanceMatrix.needsUpdate = L.l.instanceMatrix.needsUpdate = true;
       if (L.f) { L.f.count = counts[k]; L.f.instanceMatrix.needsUpdate = true; }
+      if (L.flowers) { L.flowers.count = counts[k]; L.flowers.instanceMatrix.needsUpdate = true; }
       tris += counts[k] * L.tris;
     });
     if (this.imp) {

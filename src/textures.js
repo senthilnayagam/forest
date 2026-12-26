@@ -622,6 +622,28 @@ function leafOutline(shape, len, wid, rng) {
   return pts;
 }
 
+// Draw the transverse fold in atlas space, alongside the exact blade outline.
+// Canvas Y points down, whereas texture tangent Y points up.
+const normalPainters = new WeakMap();
+function paintFold(ctx,points,width) {
+  const painter = normalPainters.get(ctx);
+  if (!painter || width<1) return;
+  const m = ctx.getTransform();
+  painter.save();
+  painter.setTransform(m);
+  painter.beginPath();
+  points.forEach(([x,y],i)=>i?painter.lineTo(x,y):painter.moveTo(x,y));
+  painter.closePath();
+  const fold = painter.createLinearGradient(-width,0,width,0);
+  const scale = Math.hypot(m.a,m.b) || 1;
+  for (const [stop,slope] of [[0,-.52],[.46,-.18],[.49,.09],[.51,-.09],[.54,.23],[1,.47]]) {
+    const nx = slope*m.a/scale, ny = -slope*m.b/scale;
+    fold.addColorStop(stop,'rgb('+[nx,ny,Math.sqrt(1-slope*slope)].map(n=>Math.round(127.5*(1+n))).join(',')+')');
+  }
+  painter.fillStyle=fold;
+  painter.fill();
+  painter.restore();
+}
 function drawBlade(ctx, x, y, ang, len, wid, shape, fill, vein, rng) {
   ctx.save();
   ctx.translate(x, y);
@@ -643,6 +665,7 @@ function drawBlade(ctx, x, y, ang, len, wid, shape, fill, vein, rng) {
     ctx.closePath();
   } else {
     const pts = leafOutline(shape, len, wid, rng);
+    paintFold(ctx,pts,wid);
     ctx.beginPath();
     pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
     ctx.closePath();
@@ -905,97 +928,6 @@ function drawSprig(ctx, S, shape, type, color, rng, variant) {
   }
 }
 
-function drawBlossom(ctx, S, color, rng, shape) {
-  if (shape === 'palash') {
-    // flame-of-the-forest: clusters of curved orange "claws" on bare dark twigs
-    ctx.strokeStyle = '#3a2a22'; ctx.lineWidth = S * 0.016;
-    ctx.beginPath(); ctx.moveTo(S * 0.5, S); ctx.quadraticCurveTo(S * 0.45, S * 0.5, S * 0.55, S * 0.1); ctx.stroke();
-    for (let i = 0; i < 22; i++) {
-      const t = rng.next();
-      const x = S * (0.5 + (0.05 - t * 0.05)) + rng.signed() * S * 0.06, y = S * (0.15 + t * 0.7);
-      const a = rng.signed() * 1.4 - Math.PI / 2;
-      const L = S * (0.1 + rng.next() * 0.05);
-      ctx.strokeStyle = shade(color, 0.9 + rng.next() * 0.25);
-      ctx.lineWidth = S * 0.028;
-      ctx.beginPath(); ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + Math.cos(a) * L, y + Math.sin(a) * L * 0.4, x + Math.cos(a) * L * 0.8, y + Math.sin(a) * L + L * 0.5);
-      ctx.stroke();
-    }
-    return;
-  }
-  if (shape === 'amaltas') {
-    // golden shower: long pendant chains of yellow flowers
-    for (let c = 0; c < 4; c++) {
-      const x0 = S * (0.3 + c * 0.13 + rng.signed() * 0.03);
-      ctx.strokeStyle = '#6a5a2a'; ctx.lineWidth = S * 0.006;
-      ctx.beginPath(); ctx.moveTo(x0, S); ctx.lineTo(x0 + rng.signed() * S * 0.04, S * 0.04); ctx.stroke();
-      for (let i = 0; i < 16; i++) {
-        const t = i / 16, x = x0 + rng.signed() * S * 0.035, y = S * (0.95 - t * 0.9), r = S * (0.026 - t * 0.008);
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2;
-          ctx.fillStyle = shade(color, 0.9 + rng.next() * 0.2);
-          ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.55, r * 0.4, a, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    }
-    return;
-  }
-  if (shape === 'semal') {
-    // fleshy red cups on a bare twig
-    ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = S * 0.02;
-    ctx.beginPath(); ctx.moveTo(S * 0.5, S); ctx.quadraticCurveTo(S * 0.55, S * 0.5, S * 0.45, S * 0.1); ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const x = S * (0.35 + rng.next() * 0.3), y = S * (0.15 + rng.next() * 0.7), r = S * (0.07 + rng.next() * 0.02);
-      for (let k = 0; k < 5; k++) {
-        const a = -Math.PI / 2 + (k - 2) * 0.45;
-        ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.25);
-        ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.32, r * 0.62, a + Math.PI / 2, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    return;
-  }
-  if (shape === 'babool') {
-    // small yellow puffballs among fine leaves
-    for (let i = 0; i < 16; i++) {
-      const x = S * (0.15 + rng.next() * 0.7), y = S * (0.15 + rng.next() * 0.7), r = S * (0.035 + rng.next() * 0.015);
-      ctx.fillStyle = shade(color, 0.85 + rng.next() * 0.3);
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = shade(color, 1.2);
-      for (let k = 0; k < 14; k++) { const a = rng.next() * 6.28; ctx.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, S * 0.006, S * 0.006); }
-    }
-    return;
-  }
-  if (shape === 'kadam') {
-    // golf-ball flower heads with radiating styles
-    for (let i = 0; i < 4; i++) {
-      const cx = S * (0.3 + rng.next() * 0.4), cy = S * (0.25 + rng.next() * 0.5), r = S * (0.09 + rng.next() * 0.03);
-      ctx.fillStyle = shade(color, 0.85); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      for (let k = 0; k < 90; k++) {
-        const a = rng.next() * Math.PI * 2, rr = r * Math.sqrt(rng.next());
-        ctx.fillStyle = shade('#f4efd0', 0.9 + rng.next() * 0.2);
-        ctx.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, S * 0.008, S * 0.008);
-      }
-    }
-    return;
-  }
-  ctx.strokeStyle = '#4a3326';
-  ctx.lineWidth = S * 0.014;
-  ctx.beginPath(); ctx.moveTo(S * 0.5, S); ctx.lineTo(S * 0.5, S * 0.4); ctx.stroke();
-  for (let i = 0; i < 9; i++) {
-    const cx = S * (0.5 + rng.signed() * 0.3), cy = S * (0.25 + rng.next() * 0.55);
-    const r = S * (0.06 + rng.next() * 0.035);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + rng.next();
-      ctx.fillStyle = shade(color, 0.92 + rng.next() * 0.12);
-      ctx.beginPath();
-      ctx.ellipse(cx + Math.cos(a) * r * 0.6, cy + Math.sin(a) * r * 0.6, r * 0.55, r * 0.42, a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#e8c860';
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.18, 0, Math.PI * 2); ctx.fill();
-  }
-}
-
 // simple-leaf sprig configs: leaves per twig, size in the card, width ratio
 const BROAD = {
   mango: { n: 6, big: 0.42, w: 0.24 },
@@ -1203,21 +1135,31 @@ function drawFan(ctx, S, color, rng) {
 }
 
 const leafCache = new Map();
-// 2×2 atlas: cells 0..2 sprigs, cell 3 a single big leaf (or blossom).
-export function leafAtlas(leaf, color, blossom, size = 1024) {
-  const key = `${leaf.shape}|${leaf.type}|${color}|${blossom || ''}|${size}`;
+// 2×2 atlas: cells 0..2 sprigs, cell 3 a single big leaf.
+export function leafAtlas(leaf, color, _blossom, size = 1024) {
+  const key = `${leaf.shape}|${leaf.type}|${color}|${size}`;
   if (leafCache.has(key)) return leafCache.get(key);
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const ctx = cv.getContext('2d');
+  let normalMap = null;
+  if (leaf.type==='broad' && typeof ctx.getTransform==='function') {
+    const folds = document.createElement('canvas');
+    folds.width = folds.height = size;
+    const painter = folds.getContext('2d');
+    painter.fillStyle = '#8080ff';
+    painter.fillRect(0,0,size,size);
+    normalPainters.set(ctx,painter);
+    normalMap = new THREE.CanvasTexture(folds);
+    normalMap.anisotropy = 4;
+  }
   const S = size / 2;
   for (let c = 0; c < 4; c++) {
     const rng = makeRng(hashSeed('leaf', leaf.shape, c));
     ctx.save();
     ctx.translate((c % 2) * S, Math.floor(c / 2) * S);
     ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip();
-    if (c === 3 && blossom) drawBlossom(ctx, S, blossom, rng, leaf.shape);
-    else drawSprig(ctx, S, leaf.shape, leaf.type, color, rng, c);
+    drawSprig(ctx, S, leaf.shape, leaf.type, color, rng, c);
     ctx.restore();
   }
   // bleed colour into transparent texels so mipmaps don't fringe dark
@@ -1227,7 +1169,8 @@ export function leafAtlas(leaf, color, blossom, size = 1024) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const out = { map: tex, canvas: cv };
+  normalPainters.delete(ctx);
+  const out = { map: tex, canvas: cv, normalMap };
   leafCache.set(key, out);
   return out;
 }
@@ -1263,4 +1206,36 @@ export function trimPortraitTextures(bark, atlas) {
       cache.delete(key);
     }
   }
+}
+
+// Grayscale skin detail multiplies the per-fruit ripeness colours. Fine
+// vertical fibres follow the pod UVs, lenticels break up the mango cheeks.
+const skins = new Map();
+export function fruitSkin(species) {
+  if (species!=='mango' && species!=='moringa') return null;
+  if (skins.has(species)) return skins.get(species);
+  const n = 512, pod = species==='moringa';
+  const rng = makeRng(hashSeed('skin',species));
+  const grain = makeFbm(hashSeed('pores',species),pod?68:8,pod?5:8,4);
+  const data = new Uint8ClampedArray(n*n*4);
+  for (let y=0,i=0;y<n;y++) for (let x=0;x<n;x++,i+=4) {
+    const f = grain(x/n,y/n);
+    const tint = 231 + 36*(f-.5) + rng.signed()*5;
+    data[i]=data[i+1]=data[i+2]=tint;
+    data[i+3]=255;
+  }
+  if (!pod) for (let i=0;i<1200;i++) {
+    const x=rng.int(0,n-1), y=rng.int(0,n-1);
+    const r=rng.range(.65,1.75);
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+      const d=Math.hypot(dx,dy);
+      if (d>r) continue;
+      const offset = 4*(((y+dy+n)%n)*n+(x+dx+n)%n);
+      const tone = d<r*.55 ? 255 : 176;
+      data[offset]=data[offset+1]=data[offset+2]=tone;
+    }
+  }
+  const tex = dataTex(data,n,true);
+  skins.set(species,tex);
+  return tex;
 }

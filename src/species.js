@@ -49,7 +49,7 @@ const base = {
     lightNeed: 0.25, // twig light below this carries no leaves
     leafAge: 2, // seasons a twig keeps its leaves
     droop: 0.3,
-    blossom: null,
+    blossom: null, meshOnlyFlowers: true,
   },
 };
 
@@ -181,7 +181,7 @@ export const SPECIES = {
     shed: 0.12, budLife: 4, flare: 0.6, buttress: 0.3, stepsAt100: 36,
     bark: { style: 'oak', tint: '#b0a090', scale: 1.0, depth: 1.1 },
     leaf: { shape: 'mango', color: '#2c5418', size: 0.14, perBud: 7, colorVar: 0.2, lightNeed: 0.12, leafAge: 3 },
-    fruit: { color: '#9aa032', color2: '#d0a030', size: 0.09, shape: 'ovoid', chance: 0.045, cluster: 2, hang: 0.25 },
+    fruit: { color: '#7a9a29', color2: '#fdb62d', size: 0.095, shape: 'ovoid', chance: 0.045, cluster: 2, hang: 0.31 },
   }),
   jamun: sp('jamun', 'Jamun', {
     pipeExp: 2.0, internode: 0.4, apical: 0.56, branchAngle: 42, lightSeek: 0.28, gravitropism: 0.1, noise: 0.18, shed: 0.15,
@@ -287,7 +287,7 @@ export const SPECIES = {
     droop: 0.2, noise: 0.2, shed: 0.3, tipRadius: 0.005, stepsAt100: 18,
     bark: { style: 'beech', tint: '#b8b0a0', scale: 0.8, depth: 0.7 },
     leaf: { shape: 'moringa', color: '#4f8a2a', size: 0.18, perBud: 7, density: 1, colorVar: 0.2, droop: 0.6, lightNeed: 0.1 },
-    fruit: { color: '#4a6a2a', color2: '#6a8a3a', size: 0.02, shape: 'pod', length: 22, chance: 0.3, cluster: 2, hang: 0.05 },
+    fruit: { color: '#508128', color2: '#b2c544', size: 0.02, shape: 'pod', length: 22, chance: 0.3, cluster: 2, hang: 0.17 },
   }),
   bael: sp('bael', 'Bael (Wood apple)', {
     pipeExp: 2.03, internode: 0.34, apical: 0.5, branchAngle: 45, lightSeek: 0.3, gravitropism: 0.08, noise: 0.26, shed: 0.18,

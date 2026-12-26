@@ -1,3 +1,4 @@
+import { addFlowers, flowerMaterial } from './flowers.js';
 // Plants garden (a showcase of grasses, herbs, shrubs and crops in labelled
 // beds) and farms (a whole field of one crop).
 //
@@ -131,6 +132,7 @@ export class Fields {
     const opts = { seed: 3, season: 'summer' };
     const { q } = qualityForTarget(sk, p, 40000, opts);
     const lod = meshTree(sk, p, detailFromQuality(q), opts);
+    addFlowers(lod,p,3,26000);
     const treeH = { value: Math.max(1, sk.height) };
     const bark = barkTextures(p.bark.style, p.bark.tint, p.bark.depth, 256);
     const atlas = leafAtlas(p.leaf, p.leaf.color, p.leaf.blossom);
@@ -139,7 +141,15 @@ export class Fields {
     const b = new THREE.Mesh(this._keep(lod.branches), bm), l = new THREE.Mesh(this._keep(lod.leaves), lm);
     b.customDepthMaterial = this._keep(windDepthMaterial(null, treeH));
     l.customDepthMaterial = this._keep(windDepthMaterial(atlas.map, treeH));
-    for (const o of [b, l]) { o.position.set(x, 0, z); o.castShadow = o.receiveShadow = true; this.group.add(o); }
+    const parts = [b,l];
+    if (lod.flowers) {
+      const blooms = new THREE.Mesh(this._keep(lod.flowers),this._keep(flowerMaterial(treeH)));
+      blooms.name = key+' flowers';
+      blooms.userData.flowerTargets = lod.flowerTargets;
+      blooms.customDepthMaterial = b.customDepthMaterial;
+      parts.push(blooms);
+    }
+    for (const o of parts) { o.position.set(x, 0, z); o.castShadow = o.receiveShadow = true; this.group.add(o); }
     return sk.height;
   }
 
